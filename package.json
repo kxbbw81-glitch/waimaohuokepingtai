@@ -1,0 +1,15 @@
+{
+  "name": "useailiu-trial-clone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI 外贸开发工作台公开体验页的学习型全栈复刻项目",
+  "scripts": {
+    "install:all": "npm.cmd --prefix client install && npm.cmd --prefix server install",
+    "dev": "concurrently \"npm.cmd --prefix server run dev\" \"npm.cmd --prefix client run dev\"",
+    "build": "npm.cmd --prefix client run build",
+    "start": "npm.cmd --prefix server start"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1"
+  }
+}

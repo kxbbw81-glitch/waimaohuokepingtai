@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: ./server
+    container_name: ai-trade-workbench-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --experimental-sqlite
+      PORT: 4000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+    volumes:
+      - ./data/sqlite:/app/db
+    networks:
+      - ai_trade
+
+  web:
+    build:
+      context: ./client
+    container_name: ai-trade-workbench-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "${WEB_PORT:-80}:80"
+    networks:
+      - ai_trade
+
+networks:
+  ai_trade:
+    driver: bridge

@@ -1,0 +1,237 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE,
+  password_hash TEXT,
+  role TEXT NOT NULL CHECK(role IN ('guest', 'admin')),
+  experience_code TEXT UNIQUE NOT NULL,
+  allowance_total INTEGER NOT NULL DEFAULT 1,
+  allowance_used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  product TEXT NOT NULL,
+  market TEXT NOT NULL,
+  customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商',
+  target_count INTEGER NOT NULL DEFAULT 20,
+  research_mode TEXT NOT NULL DEFAULT 'standard',
+  exclude_conditions TEXT,
+  website TEXT,
+  notes TEXT,
+  status TEXT NOT NULL,
+  stage_label TEXT NOT NULL,
+  status_text TEXT NOT NULL,
+  verified_count INTEGER NOT NULL DEFAULT 0,
+  candidate_count INTEGER NOT NULL DEFAULT 0,
+  queue_position INTEGER,
+  current_company TEXT,
+  requested_leads INTEGER NOT NULL DEFAULT 20,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  company TEXT NOT NULL,
+  country TEXT NOT NULL,
+  city TEXT NOT NULL,
+  website TEXT NOT NULL,
+  products TEXT NOT NULL,
+  fit_score INTEGER NOT NULL,
+  confidence_score INTEGER NOT NULL,
+  evidence_json TEXT NOT NULL,
+  risk_flags_json TEXT NOT NULL,
+  personalization_hook TEXT NOT NULL,
+  outreach_subject TEXT NOT NULL,
+  outreach_body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_tasks_user_id ON tasks(user_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_leads_task_id ON leads(task_id);
+
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  keywords TEXT NOT NULL,
+  category TEXT NOT NULL,
+  applications TEXT NOT NULL,
+  advantages TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  product_id TEXT,
+  target_market TEXT NOT NULL,
+  customer_type TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS customer_accounts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  project_id TEXT,
+  company TEXT NOT NULL,
+  country TEXT NOT NULL,
+  website TEXT,
+  contact_email TEXT,
+  grade TEXT NOT NULL DEFAULT 'B',
+  stage TEXT NOT NULL DEFAULT '新线索',
+  fit_score INTEGER NOT NULL DEFAULT 0,
+  confidence_score INTEGER NOT NULL DEFAULT 0,
+  evidence_json TEXT NOT NULL DEFAULT '[]',
+  risk_flags_json TEXT NOT NULL DEFAULT '[]',
+  next_action TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS followups (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  action TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS mailboxes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  email TEXT NOT NULL,
+  smtp_host TEXT NOT NULL,
+  smtp_port INTEGER NOT NULL,
+  sender_name TEXT,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'mock_connected',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS ai_provider_settings (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL DEFAULT 'codex',
+  base_url TEXT,
+  model TEXT NOT NULL DEFAULT 'codex-local',
+  api_key_status TEXT NOT NULL DEFAULT 'not_configured',
+  temperature REAL NOT NULL DEFAULT 0.3,
+  max_tokens INTEGER NOT NULL DEFAULT 4000,
+  status TEXT NOT NULL DEFAULT 'mock_connected',
+  last_test_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS email_drafts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'first_touch',
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  quality_check_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'draft',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sent_emails (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  mailbox_id TEXT NOT NULL,
+  draft_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  recipient_email TEXT NOT NULL,
+  provider_message_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'sent_mock',
+  sent_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE RESTRICT,
+  FOREIGN KEY (draft_id) REFERENCES email_drafts(id) ON DELETE RESTRICT,
+  FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS inbox_messages (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  mailbox_id TEXT,
+  customer_id TEXT,
+  from_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'unread',
+  translation TEXT,
+  analysis_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE SET NULL,
+  FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS customs_imports (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  file_type TEXT NOT NULL,
+  row_count INTEGER NOT NULL,
+  recognized_fields_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'reviewed',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS customs_records (
+  id TEXT PRIMARY KEY,
+  import_id TEXT NOT NULL,
+  importer_name TEXT NOT NULL,
+  country TEXT NOT NULL,
+  product_name TEXT NOT NULL,
+  hs_code TEXT,
+  transaction_date TEXT,
+  transaction_count INTEGER NOT NULL DEFAULT 1,
+  match_score INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (import_id) REFERENCES customs_imports(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_user_id ON products(user_id);
+CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_customer_accounts_user_id ON customer_accounts(user_id);
+CREATE INDEX IF NOT EXISTS idx_customer_accounts_stage ON customer_accounts(stage);
+CREATE INDEX IF NOT EXISTS idx_followups_user_due ON followups(user_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_ai_provider_settings_user_id ON ai_provider_settings(user_id);
+CREATE INDEX IF NOT EXISTS idx_email_drafts_customer_id ON email_drafts(customer_id);
+CREATE INDEX IF NOT EXISTS idx_inbox_messages_user_received ON inbox_messages(user_id, received_at);
+CREATE INDEX IF NOT EXISTS idx_customs_records_import_id ON customs_records(import_id);

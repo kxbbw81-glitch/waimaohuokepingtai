@@ -1,0 +1,28 @@
+const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+
+export function getToken() {
+  return localStorage.getItem("trial_token");
+}
+
+export function setToken(token) {
+  if (token) localStorage.setItem("trial_token", token);
+  else localStorage.removeItem("trial_token");
+}
+
+export async function request(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body) headers["Content-Type"] = "application/json";
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.code !== 0) {
+    throw new Error(payload.message || "请求失败");
+  }
+  return payload.data;
+}
