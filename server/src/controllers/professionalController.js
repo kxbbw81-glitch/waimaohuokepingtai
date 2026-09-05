@@ -132,7 +132,9 @@ export const professionalController = {
 
   getAiSettings(req, res) { ok(res, { aiSettings: professionalService.getAiSettings(req.auth) }); },
   saveAiSettings(req, res) { ok(res, { aiSettings: professionalService.saveAiSettings(req.auth, aiSettingsSchema.parse(req.body)) }); },
-  testAiSettings(req, res) { ok(res, { aiSettings: professionalService.testAiSettings(req.auth) }); },
+  testAiSettings(req, res, next) {
+    professionalService.testAiSettings(req.auth).then((aiSettings) => ok(res, { aiSettings })).catch(next);
+  },
 
   listDrafts(req, res) { ok(res, { drafts: professionalService.listDrafts(req.auth) }); },
   createDraft(req, res) { ok(res, { draft: professionalService.createDraft(req.auth, draftSchema.parse(req.body)) }); },
@@ -153,8 +155,12 @@ export const professionalController = {
   deleteCustomsImport(req, res) { ok(res, professionalService.deleteCustomsImport(req.auth, req.params.id)); },
 
   researchUsage(req, res) { ok(res, professionalService.researchUsage(req.auth)); },
-  runLiteResearch(req, res) { ok(res, { report: professionalService.runLiteResearch(req.auth, req.body || {}) }); },
-  runDeepResearch(req, res) { ok(res, { report: professionalService.runDeepResearch(req.auth, req.body || {}) }); },
+  runLiteResearch(req, res, next) {
+    professionalService.runLiteResearch(req.auth, req.body || {}).then((report) => ok(res, { report })).catch(next);
+  },
+  runDeepResearch(req, res, next) {
+    professionalService.runDeepResearch(req.auth, req.body || {}).then((report) => ok(res, { report })).catch(next);
+  },
 
   exportCsv(req, res) {
     const file = professionalService.exportCsv(req.auth);

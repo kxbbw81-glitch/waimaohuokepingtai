@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS ai_provider_settings (
   provider TEXT NOT NULL DEFAULT 'codex',
   base_url TEXT,
   model TEXT NOT NULL DEFAULT 'codex-local',
+  api_key TEXT,
   api_key_status TEXT NOT NULL DEFAULT 'not_configured',
   temperature REAL NOT NULL DEFAULT 0.3,
   max_tokens INTEGER NOT NULL DEFAULT 4000,

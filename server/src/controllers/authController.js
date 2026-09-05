@@ -11,8 +11,12 @@ export const authController = {
   guest(req, res) {
     ok(res, authService.createGuest());
   },
-  async adminLogin(req, res) {
-    const input = adminLoginSchema.parse(req.body);
-    ok(res, await authService.loginAdmin(input.email, input.password));
+  adminLogin(req, res, next) {
+    try {
+      const input = adminLoginSchema.parse(req.body);
+      authService.loginAdmin(input.email, input.password).then((data) => ok(res, data)).catch(next);
+    } catch (error) {
+      next(error);
+    }
   }
 };

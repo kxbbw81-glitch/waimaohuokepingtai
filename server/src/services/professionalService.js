@@ -3,6 +3,7 @@ import { userRepository } from "../repositories/userRepository.js";
 import { leadRepository } from "../repositories/leadRepository.js";
 import { taskRepository } from "../repositories/taskRepository.js";
 import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./planService.js";
+import { aiClient } from "./aiClient.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
@@ -286,6 +287,7 @@ function fillAiSettings(input = {}) {
     provider: input.provider || "codex",
     baseUrl: input.baseUrl || "",
     model: input.model || "codex-local",
+    apiKey: input.apiKey || "",
     apiKeyStatus: input.apiKey ? "configured_local" : (input.apiKeyStatus || "not_configured"),
     temperature: Number(input.temperature ?? 0.3),
     maxTokens: Number(input.maxTokens || 4000),
@@ -349,6 +351,55 @@ function defaultCustomsRecords(importId) {
   ];
 }
 
+function buildMockLiteResearch(input = {}) {
+  const company = input.company || "Unknown Company";
+  const seed = hashString(company);
+  return {
+    type: "lite",
+    company,
+    inputEmail: input.email || "",
+    checks: [
+      { item: "邮箱域名 / MX 记录", result: seed % 7 === 0 ? "未检测到 MX 记录，建议人工复核" : "MX 记录有效，可正常收信", source: "DNS 查询" },
+      { item: "注册信息速查", result: `企业存续 ${3 + (seed % 15)} 年，状态正常`, source: "公开工商目录" },
+      { item: "社媒活跃度", result: ["近 30 天有动态", "活跃度中等", "长期未更新"][seed % 3], source: "公开社媒页面" }
+    ],
+    conclusion: seed % 7 === 0 ? "邮箱存在风险，联系前建议更换公开渠道邮箱。" : "基础信号正常，可进入常规触达节奏。",
+    ranAt: now()
+  };
+}
+
+function buildMockDeepResearch(input = {}) {
+  const company = input.company || "Unknown Company";
+  const seed = hashString(company);
+  const dims = [
+    { key: "trade", label: "贸易活跃度", weight: 25, score: 18 + (seed % 8) },
+    { key: "reality", label: "公司真实性", weight: 20, score: 15 + (seed % 6) },
+    { key: "match", label: "需求匹配度", weight: 20, score: 12 + (seed % 8) },
+    { key: "risk", label: "信用风险", weight: 20, score: (seed % 11 === 0) ? 6 : 16 + (seed % 5) },
+    { key: "reach", label: "可触达性", weight: 15, score: 9 + (seed % 7) }
+  ];
+  const risk = dims[3].score < 10;
+  const qualityScore = Math.min(100, dims.reduce((sum, d) => sum + Math.round((d.score / d.weight) * d.weight), 0));
+  const grade = risk ? "C" : qualityScore >= 80 ? "A" : qualityScore >= 60 ? "B" : "C";
+  return {
+    type: "deep",
+    company,
+    qualityScore,
+    grade,
+    riskFlags: risk ? ["命中制裁/黑名单信号 → 已拦截，不进开发流程"] : [],
+    dimensions: dims.map((d) => ({ label: d.label, weight: d.weight, score: Math.min(d.score, d.weight), evidence: [
+      `${d.label}：基于公开来源交叉核验（${["海关记录", "官网", "领英", "制裁名单库", "工商目录"][dims.indexOf(d) % 5]}）`
+    ] })),
+    importRecords: { last12Months: 4 + (seed % 14), avgOrderValue: `US$ ${(8 + (seed % 30))}k` },
+    decisionMaker: { title: ["采购经理", "创始人 / 总经理", "供应链总监"][seed % 3], channel: "领英公开主页" },
+    recommendations: risk
+      ? ["命中风险信号：暂缓投入，保留观察。"]
+      : [`${grade} 级重点跟进`, "生成超级个性化开发信（结合背调事实）", `报价策略：按采购规模留 ${grade === "A" ? "8–12" : "5–8"}% 谈判空间`],
+    sources: ["海关公开记录", "企业官网", "领英公开页面", "制裁与黑名单公开库"],
+    ranAt: now()
+  };
+}
+
 export const professionalService = {
   ensureProfessionalWorkspace(userId) {
     const existing = professionalRepository.counts(userId);
@@ -394,13 +445,19 @@ export const professionalService = {
     const existing = this.getAiSettings(auth);
     const createdAt = existing.createdAt || now();
     const updatedAt = now();
-    const merged = fillAiSettings({ ...existing, ...input, apiKeyStatus: input.apiKey ? "configured_local" : existing.apiKeyStatus });
+    const merged = fillAiSettings({
+      ...existing,
+      ...input,
+      apiKey: input.apiKey || "",
+      apiKeyStatus: input.apiKey ? "configured_local" : existing.apiKeyStatus
+    });
     return mapAiSettings(professionalRepository.upsertAiSettings({ id: existing.id || id("ai"), userId: auth.id, ...merged, createdAt, updatedAt }));
   },
-  testAiSettings(auth) {
+  async testAiSettings(auth) {
     const settings = this.getAiSettings(auth);
     const updatedAt = now();
-    const status = settings.provider === "codex" || settings.apiKeyStatus === "configured_local" ? "mock_connected" : "missing_api_key";
+    const result = await aiClient.test(auth.id);
+    const status = result.ok ? result.status : "degraded_mock";
     return mapAiSettings(professionalRepository.upsertAiSettings({ ...settings, userId: auth.id, status, lastTestAt: updatedAt, createdAt: settings.createdAt, updatedAt }));
   },
 
@@ -675,7 +732,7 @@ export const professionalService = {
       deepUsed: userRepository.countFeatureUsageSince(auth.id, "deep_research", monthStart())
     };
   },
-  runLiteResearch(auth, input = {}) {
+  async runLiteResearch(auth, input = {}) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
     if (quotas.liteResearchPerMonth === 0) throw upgradeError("lite_research");
@@ -686,54 +743,13 @@ export const professionalService = {
       }
     }
     userRepository.recordFeatureUsage(auth.id, "lite_research", now());
-    const company = input.company || "Unknown Company";
-    const seed = hashString(company);
-    return {
-      type: "lite",
-      company,
-      inputEmail: input.email || "",
-      checks: [
-        { item: "邮箱域名 / MX 记录", result: seed % 7 === 0 ? "未检测到 MX 记录，建议人工复核" : "MX 记录有效，可正常收信", source: "DNS 查询" },
-        { item: "注册信息速查", result: `企业存续 ${3 + (seed % 15)} 年，状态正常`, source: "公开工商目录" },
-        { item: "社媒活跃度", result: ["近 30 天有动态", "活跃度中等", "长期未更新"][seed % 3], source: "公开社媒页面" }
-      ],
-      conclusion: seed % 7 === 0 ? "邮箱存在风险，联系前建议更换公开渠道邮箱。" : "基础信号正常，可进入常规触达节奏。",
-      ranAt: now()
-    };
+    return aiClient.research(auth.id, "lite", input, buildMockLiteResearch(input));
   },
-  runDeepResearch(auth, input = {}) {
+  async runDeepResearch(auth, input = {}) {
     const user = userRepository.findById(auth.id);
     if (!hasFeature(user || {}, "deep_research")) throw upgradeError("deep_research");
     userRepository.recordFeatureUsage(auth.id, "deep_research", now());
-    const company = input.company || "Unknown Company";
-    const seed = hashString(company);
-    const dims = [
-      { key: "trade", label: "贸易活跃度", weight: 25, score: 18 + (seed % 8) },
-      { key: "reality", label: "公司真实性", weight: 20, score: 15 + (seed % 6) },
-      { key: "match", label: "需求匹配度", weight: 20, score: 12 + (seed % 8) },
-      { key: "risk", label: "信用风险", weight: 20, score: (seed % 11 === 0) ? 6 : 16 + (seed % 5) },
-      { key: "reach", label: "可触达性", weight: 15, score: 9 + (seed % 7) }
-    ];
-    const risk = dims[3].score < 10;
-    const qualityScore = Math.min(100, dims.reduce((sum, d) => sum + Math.round((d.score / d.weight) * d.weight), 0));
-    const grade = risk ? "C" : qualityScore >= 80 ? "A" : qualityScore >= 60 ? "B" : "C";
-    return {
-      type: "deep",
-      company,
-      qualityScore,
-      grade,
-      riskFlags: risk ? ["命中制裁/黑名单信号 → 已拦截，不进开发流程"] : [],
-      dimensions: dims.map((d) => ({ label: d.label, weight: d.weight, score: Math.min(d.score, d.weight), evidence: [
-        `${d.label}：基于公开来源交叉核验（${["海关记录", "官网", "领英", "制裁名单库", "工商目录"][dims.indexOf(d) % 5]}）`
-      ] })),
-      importRecords: { last12Months: 4 + (seed % 14), avgOrderValue: `US$ ${(8 + (seed % 30))}k` },
-      decisionMaker: { title: ["采购经理", "创始人 / 总经理", "供应链总监"][seed % 3], channel: "领英公开主页" },
-      recommendations: risk
-        ? ["命中风险信号：暂缓投入，保留观察。"]
-        : [`${grade} 级重点跟进`, "生成超级个性化开发信（结合背调事实）", `报价策略：按采购规模留 ${grade === "A" ? "8–12" : "5–8"}% 谈判空间`],
-      sources: ["海关公开记录", "企业官网", "领英公开页面", "制裁与黑名单公开库"],
-      ranAt: now()
-    };
+    return aiClient.research(auth.id, "deep", input, buildMockDeepResearch(input));
   },
 
   // ===== 导出三级：CSV（全套餐）→ 专业 Excel（增长版）→ 飞书（转化版） =====

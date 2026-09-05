@@ -43,7 +43,8 @@ export function initDatabase() {
     "ALTER TABLE acquisition_skills ADD COLUMN imported_at TEXT",
     "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'explorer'",
     "ALTER TABLE users ADD COLUMN plan_updated_at TEXT",
-    "ALTER TABLE acquisition_skills ADD COLUMN min_plan TEXT NOT NULL DEFAULT 'explorer'"
+    "ALTER TABLE acquisition_skills ADD COLUMN min_plan TEXT NOT NULL DEFAULT 'explorer'",
+    "ALTER TABLE ai_provider_settings ADD COLUMN api_key TEXT"
   ];
   for (const sql of migrations) {
     try {
