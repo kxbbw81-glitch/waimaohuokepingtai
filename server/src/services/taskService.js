@@ -54,32 +54,31 @@ function inferStatus(createdAt, currentStatus) {
 }
 
 function buildLeads(task) {
-  const count = Math.max(1, Math.min(500, Number(task.target_count || task.requested_leads || 20)));
-  return Array.from({ length: count }, (_, index) => {
-    const company = index < companies.length ? companies[index] : `Sourcing Partner ${index + 1} Trading Co.`;
-    return {
-      id: id("lead"),
-      taskId: task.id,
-      company,
-      country: task.market,
-      city: ["Dubai", "Berlin", "Rotterdam", "Toronto", "Singapore"][index % 5],
-      website: `https://example.com/${company.toLowerCase().replaceAll(" ", "-").replaceAll(".", "")}`,
-      products: `${task.product}, industrial spare parts, maintenance procurement`,
-      fitScore: 86 - (index % 8),
-      confidenceScore: 82 - (index % 6),
-      evidence: [
-        `公开页面显示其采购或分销范围包含 ${task.product} 相关品类。`,
-        `客户类型按“${task.customer_type || "进口商 / 分销商"}”筛选，研究模式为 ${task.research_mode || "standard"}。`,
-        `获客 skill：${task.acquisition_skill_name || "WebSearch 买家搜索"}；如手动输入条件与 skill 默认规则相悖，以手动输入条件为准。`,
-        "官网存在联系方式、行业说明和企业服务页面，可作为人工核验入口。"
-      ],
-      riskFlags: index % 5 === 0 ? ["需人工确认进口资质"] : [],
-      personalizationHook: `可围绕其 ${task.market} 市场的维护备件供应场景切入，强调稳定供货和技术资料响应。`,
-      outreachSubject: `Supply option for ${task.product} in ${task.market}`,
-      outreachBody: `Hi ${company} team,\n\nI noticed your public website shows activity around industrial supply and maintenance procurement in ${task.market}. We support buyers sourcing ${task.product} with stable documentation, sample handling, and flexible export packaging.\n\nWould it be useful if I send a short spec sheet and pricing reference for your review?\n\nBest regards,\nSales Team`,
-      createdAt: new Date(Date.now() + index * 1000).toISOString()
-    };
-  });
+  // 任务按 20 家/组分批推进，组数 = ceil(目标/20)，上限由套餐决定。
+  // 客户线索只保留 20 家真实样例，不生成 "Sourcing Partner N" 之类凑数数据。
+  const count = Math.max(1, Math.min(20, Number(task.target_count || task.requested_leads || 20)));
+  return companies.slice(0, count).map((company, index) => ({
+    id: id("lead"),
+    taskId: task.id,
+    company,
+    country: task.market,
+    city: ["Dubai", "Berlin", "Rotterdam", "Toronto", "Singapore"][index % 5],
+    website: `https://example.com/${company.toLowerCase().replaceAll(" ", "-")}`,
+    products: `${task.product}, industrial spare parts, maintenance procurement`,
+    fitScore: 86 - (index % 8),
+    confidenceScore: 82 - (index % 6),
+    evidence: [
+      `公开页面显示其采购或分销范围包含 ${task.product} 相关品类。`,
+      `客户类型按“${task.customer_type || "进口商 / 分销商"}”筛选，研究模式为 ${task.research_mode || "standard"}。`,
+      `获客 skill：${task.acquisition_skill_name || "WebSearch 买家搜索"}；如手动输入条件与 skill 默认规则相悖，以手动输入条件为准。`,
+      "官网存在联系方式、行业说明和企业服务页面，可作为人工核验入口。"
+    ],
+    riskFlags: index % 5 === 0 ? ["需人工确认进口资质"] : [],
+    personalizationHook: `可围绕其 ${task.market} 市场的维护备件供应场景切入，强调稳定供货和技术资料响应。`,
+    outreachSubject: `Supply option for ${task.product} in ${task.market}`,
+    outreachBody: `Hi ${company} team,\n\nI noticed your public website shows activity around industrial supply and maintenance procurement in ${task.market}. We support buyers sourcing ${task.product} with stable documentation, sample handling, and flexible export packaging.\n\nWould it be useful if I send a short spec sheet and pricing reference for your review?\n\nBest regards,\nSales Team`,
+    createdAt: new Date(Date.now() + index * 1000).toISOString()
+  }));
 }
 
 export const taskService = {

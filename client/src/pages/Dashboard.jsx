@@ -121,6 +121,9 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
           <div className="progressCardGrid">
             {progressTasks.length ? progressTasks.map((item, index) => {
               const base = item.targetCount || item.requestedLeads || maxBatch;
+              const groupTotal = Math.max(1, Math.ceil(base / 20));
+              const currentGroup = Math.min(groupTotal, Math.floor((item.verifiedCount || 0) / 20) + 1);
+              const inGroup = item.status === "completed" ? 20 : (item.verifiedCount || 0) % 20;
               const progress = Math.min(100, ((item.verifiedCount || 0) / base) * 100);
               return (
                 <article className="progressCard" key={item.id}>
@@ -131,7 +134,8 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
                   </header>
                   <div className="progressTrack"><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
                   <dl>
-                    <div><dt>目标</dt><dd>{base} 家</dd></div>
+                    <div><dt>目标</dt><dd>{base} 家 · {groupTotal} 组</dd></div>
+                    <div><dt>当前</dt><dd>第 {currentGroup} 组 · 组内 {inGroup}/20</dd></div>
                     <div><dt>已核验</dt><dd>{item.verifiedCount}/{base}</dd></div>
                     <div><dt>获客 skill</dt><dd>{item.acquisitionSkillName || "默认"}</dd></div>
                   </dl>
