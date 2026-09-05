@@ -174,20 +174,44 @@ export const professionalRepository = {
   },
   upsertAiSettings(settings) {
     db.prepare(`
-      INSERT INTO ai_provider_settings (id, user_id, provider, base_url, model, api_key, api_key_status, temperature, max_tokens, status, last_test_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO ai_provider_settings (id, user_id, provider, base_url, model, api_key, api_key_status, feishu_app_token, feishu_table_id, feishu_access_token, feishu_token_status, feishu_last_sync_at, temperature, max_tokens, status, last_test_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         provider = excluded.provider,
         base_url = excluded.base_url,
         model = excluded.model,
         api_key = CASE WHEN excluded.api_key IS NULL OR excluded.api_key = '' THEN ai_provider_settings.api_key ELSE excluded.api_key END,
         api_key_status = excluded.api_key_status,
+        feishu_app_token = excluded.feishu_app_token,
+        feishu_table_id = excluded.feishu_table_id,
+        feishu_access_token = CASE WHEN excluded.feishu_access_token IS NULL OR excluded.feishu_access_token = '' THEN ai_provider_settings.feishu_access_token ELSE excluded.feishu_access_token END,
+        feishu_token_status = CASE WHEN excluded.feishu_access_token IS NULL OR excluded.feishu_access_token = '' THEN ai_provider_settings.feishu_token_status ELSE excluded.feishu_token_status END,
+        feishu_last_sync_at = COALESCE(excluded.feishu_last_sync_at, ai_provider_settings.feishu_last_sync_at),
         temperature = excluded.temperature,
         max_tokens = excluded.max_tokens,
         status = excluded.status,
         last_test_at = excluded.last_test_at,
         updated_at = excluded.updated_at
-    `).run(settings.id, settings.userId, settings.provider, settings.baseUrl, settings.model, settings.apiKey || "", settings.apiKeyStatus, settings.temperature, settings.maxTokens, settings.status, settings.lastTestAt, settings.createdAt, settings.updatedAt);
+    `).run(
+      settings.id,
+      settings.userId,
+      settings.provider,
+      settings.baseUrl,
+      settings.model,
+      settings.apiKey || "",
+      settings.apiKeyStatus,
+      settings.feishuAppToken || "",
+      settings.feishuTableId || "",
+      settings.feishuAccessToken || "",
+      settings.feishuTokenStatus,
+      settings.feishuLastSyncAt || null,
+      settings.temperature,
+      settings.maxTokens,
+      settings.status,
+      settings.lastTestAt,
+      settings.createdAt,
+      settings.updatedAt
+    );
     return this.getAiSettings(settings.userId);
   },
 

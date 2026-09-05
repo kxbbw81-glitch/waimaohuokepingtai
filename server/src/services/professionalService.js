@@ -7,6 +7,7 @@ import { aiClient } from "./aiClient.js";
 import { smtpClient } from "./smtpClient.js";
 import { buildProfessionalWorkbook } from "./excelExporter.js";
 import { parseCustomsFile } from "./customsParser.js";
+import { feishuClient } from "./feishuClient.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
@@ -160,6 +161,10 @@ function mapAiSettings(row) {
     baseUrl: row.base_url,
     model: row.model,
     apiKeyStatus: row.api_key_status,
+    feishuAppToken: row.feishu_app_token || "",
+    feishuTableId: row.feishu_table_id || "",
+    feishuTokenStatus: row.feishu_token_status || "not_configured",
+    feishuLastSyncAt: row.feishu_last_sync_at,
     temperature: row.temperature,
     maxTokens: row.max_tokens,
     status: row.status,
@@ -307,6 +312,11 @@ function fillAiSettings(input = {}) {
     model: input.model || "codex-local",
     apiKey: input.apiKey || "",
     apiKeyStatus: input.apiKey ? "configured_local" : (input.apiKeyStatus || "not_configured"),
+    feishuAppToken: input.feishuAppToken || "",
+    feishuTableId: input.feishuTableId || "",
+    feishuAccessToken: input.feishuAccessToken || "",
+    feishuTokenStatus: input.feishuAccessToken ? "configured_local" : (input.feishuTokenStatus || "not_configured"),
+    feishuLastSyncAt: input.feishuLastSyncAt || null,
     temperature: Number(input.temperature ?? 0.3),
     maxTokens: Number(input.maxTokens || 4000),
     status: input.status || "mock_connected",
@@ -467,7 +477,10 @@ export const professionalService = {
       ...existing,
       ...input,
       apiKey: input.apiKey || "",
-      apiKeyStatus: input.apiKey ? "configured_local" : existing.apiKeyStatus
+      apiKeyStatus: input.apiKey ? "configured_local" : existing.apiKeyStatus,
+      feishuAccessToken: input.feishuAccessToken || "",
+      feishuTokenStatus: input.feishuAccessToken ? "configured_local" : existing.feishuTokenStatus,
+      feishuLastSyncAt: existing.feishuLastSyncAt
     });
     return mapAiSettings(professionalRepository.upsertAiSettings({ id: existing.id || id("ai"), userId: auth.id, ...merged, createdAt, updatedAt }));
   },
@@ -802,15 +815,34 @@ export const professionalService = {
       buffer
     };
   },
-  exportFeishu(auth) {
-    const customers = professionalRepository.listCustomers(auth.id);
-    return {
-      synced: customers.length,
-      bitable: "https://mock.feishu.cn/bitable/workbench-demo",
-      tables: ["客户台账", "跟进计划", "开发信记录"],
-      syncedAt: now(),
-      note: "演示桩：正式版通过飞书开放平台 API 写入多维表格（转化版专属能力）。"
-    };
+  async exportFeishu(auth) {
+    const settings = professionalRepository.getAiSettings(auth.id);
+    const customers = this.listCustomers(auth);
+    const syncedAt = now();
+    const result = await feishuClient.syncCustomers(settings || {}, customers);
+    if (!result.degraded && settings) {
+      professionalRepository.upsertAiSettings({
+        id: settings.id,
+        userId: auth.id,
+        provider: settings.provider,
+        baseUrl: settings.base_url,
+        model: settings.model,
+        apiKey: "",
+        apiKeyStatus: settings.api_key_status,
+        feishuAppToken: settings.feishu_app_token,
+        feishuTableId: settings.feishu_table_id,
+        feishuAccessToken: "",
+        feishuTokenStatus: settings.feishu_token_status,
+        feishuLastSyncAt: syncedAt,
+        temperature: settings.temperature,
+        maxTokens: settings.max_tokens,
+        status: settings.status,
+        lastTestAt: settings.last_test_at,
+        createdAt: settings.created_at,
+        updatedAt: syncedAt
+      });
+    }
+    return { ...result, syncedAt };
   }
 };
 

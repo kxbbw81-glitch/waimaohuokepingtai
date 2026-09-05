@@ -45,6 +45,11 @@ export function initDatabase() {
     "ALTER TABLE users ADD COLUMN plan_updated_at TEXT",
     "ALTER TABLE acquisition_skills ADD COLUMN min_plan TEXT NOT NULL DEFAULT 'explorer'",
     "ALTER TABLE ai_provider_settings ADD COLUMN api_key TEXT",
+    "ALTER TABLE ai_provider_settings ADD COLUMN feishu_app_token TEXT",
+    "ALTER TABLE ai_provider_settings ADD COLUMN feishu_table_id TEXT",
+    "ALTER TABLE ai_provider_settings ADD COLUMN feishu_access_token TEXT",
+    "ALTER TABLE ai_provider_settings ADD COLUMN feishu_token_status TEXT NOT NULL DEFAULT 'not_configured'",
+    "ALTER TABLE ai_provider_settings ADD COLUMN feishu_last_sync_at TEXT",
     "ALTER TABLE mailboxes ADD COLUMN smtp_user TEXT",
     "ALTER TABLE mailboxes ADD COLUMN smtp_pass TEXT",
     "ALTER TABLE mailboxes ADD COLUMN smtp_secure INTEGER NOT NULL DEFAULT 0"

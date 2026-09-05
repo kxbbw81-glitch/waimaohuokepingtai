@@ -53,7 +53,9 @@ export function Exports({ plan, leads, onError }) {
       });
       const payload = await response.json();
       if (!response.ok || payload.code !== 0) throw new Error(payload.message || "飞书同步失败");
-      setMessage(`已同步 ${payload.data.synced} 条客户到飞书多维表格（演示桩）：${payload.data.bitable}`);
+      setMessage(payload.data.degraded
+        ? `飞书未配置，已保留 Mock 同步：${payload.data.synced} 条客户；原因：${payload.data.reason}`
+        : `已真实同步 ${payload.data.synced} 条客户到飞书多维表格：${payload.data.bitable}`);
     } catch (err) {
       setError(err.message);
       onError?.(err);

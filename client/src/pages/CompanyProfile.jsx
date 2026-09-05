@@ -7,6 +7,9 @@ export function CompanyProfile() {
     baseUrl: "",
     model: "codex-local",
     apiKey: "",
+    feishuAppToken: "",
+    feishuTableId: "",
+    feishuAccessToken: "",
     temperature: 0.3,
     maxTokens: 4000
   });
@@ -34,10 +37,13 @@ export function CompanyProfile() {
       baseUrl: ai.aiSettings.baseUrl || "",
       model: ai.aiSettings.model,
       apiKey: "",
+      feishuAppToken: ai.aiSettings.feishuAppToken || "",
+      feishuTableId: ai.aiSettings.feishuTableId || "",
+      feishuAccessToken: "",
       temperature: ai.aiSettings.temperature,
       maxTokens: ai.aiSettings.maxTokens
     });
-    setAiStatus(`${ai.aiSettings.status} · ${ai.aiSettings.apiKeyStatus}`);
+    setAiStatus(`${ai.aiSettings.status} · AI ${ai.aiSettings.apiKeyStatus} · 飞书 ${ai.aiSettings.feishuTokenStatus}`);
     // 多邮箱为转化版能力：探客/增长版加载失败时静默降级，不影响 AI 配置。
     try {
       const mailboxes = await request("/mailboxes");
@@ -71,16 +77,16 @@ export function CompanyProfile() {
     event.preventDefault();
     setMessage("");
     const data = await request("/ai-settings", { method: "PUT", body: aiForm });
-    setAiStatus(`${data.aiSettings.status} · ${data.aiSettings.apiKeyStatus}`);
-    setAiForm({ ...aiForm, apiKey: "" });
-    setMessage("AI 服务连接配置已保存到本地数据库。");
+    setAiStatus(`${data.aiSettings.status} · AI ${data.aiSettings.apiKeyStatus} · 飞书 ${data.aiSettings.feishuTokenStatus}`);
+    setAiForm({ ...aiForm, apiKey: "", feishuAccessToken: "" });
+    setMessage("AI 与飞书连接配置已保存到本地数据库。密钥不会在页面回显。");
   }
 
   async function testAi() {
     setMessage("");
     const data = await request("/ai-settings/test", { method: "POST", body: {} });
-    setAiStatus(`${data.aiSettings.status} · ${data.aiSettings.apiKeyStatus}`);
-    setMessage("AI 服务连接测试完成。当前为本地 Mock 测试，不会调用真实模型。");
+    setAiStatus(`${data.aiSettings.status} · AI ${data.aiSettings.apiKeyStatus} · 飞书 ${data.aiSettings.feishuTokenStatus}`);
+    setMessage("AI 服务连接测试完成；飞书同步在导出中心触发。");
   }
 
   async function saveMailbox(event) {
@@ -141,6 +147,9 @@ export function CompanyProfile() {
           <label><span>Base URL</span><input value={aiForm.baseUrl} onChange={(event) => setAiForm({ ...aiForm, baseUrl: event.target.value })} placeholder="https://api.deepseek.com / http://localhost:11434" /></label>
           <label><span>模型名称</span><input value={aiForm.model} onChange={(event) => setAiForm({ ...aiForm, model: event.target.value })} placeholder="deepseek-chat / gpt-4.1-mini / qwen-plus" /></label>
           <label><span>API Key / 本地授权标记</span><input type="password" value={aiForm.apiKey} onChange={(event) => setAiForm({ ...aiForm, apiKey: event.target.value })} placeholder="保存后只记录已配置状态，不回显密钥" /></label>
+          <label><span>飞书 App Token</span><input value={aiForm.feishuAppToken} onChange={(event) => setAiForm({ ...aiForm, feishuAppToken: event.target.value })} placeholder="多维表格 app_token，未配置时保持 Mock 同步" /></label>
+          <label><span>飞书 Table ID</span><input value={aiForm.feishuTableId} onChange={(event) => setAiForm({ ...aiForm, feishuTableId: event.target.value })} placeholder="目标数据表 table_id" /></label>
+          <label><span>飞书访问 Token</span><input type="password" value={aiForm.feishuAccessToken} onChange={(event) => setAiForm({ ...aiForm, feishuAccessToken: event.target.value })} placeholder="保存后不回显；留空表示沿用本地已保存 token" /></label>
           <label><span>Temperature</span><input type="number" min="0" max="2" step="0.1" value={aiForm.temperature} onChange={(event) => setAiForm({ ...aiForm, temperature: event.target.value })} /></label>
           <label><span>Max Tokens</span><input type="number" min="256" max="128000" value={aiForm.maxTokens} onChange={(event) => setAiForm({ ...aiForm, maxTokens: event.target.value })} /></label>
           <div className="inlineActions"><button className="primaryButton" type="submit">保存 AI 配置</button><button className="secondaryButton" onClick={testAi} type="button">测试连接</button></div>

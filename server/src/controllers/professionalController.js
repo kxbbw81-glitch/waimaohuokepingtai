@@ -61,6 +61,9 @@ const aiSettingsSchema = z.object({
   baseUrl: z.string().url().optional().or(z.literal("")),
   model: z.string().min(2).max(120),
   apiKey: z.string().max(500).optional().or(z.literal("")),
+  feishuAppToken: z.string().max(300).optional().or(z.literal("")),
+  feishuTableId: z.string().max(300).optional().or(z.literal("")),
+  feishuAccessToken: z.string().max(3000).optional().or(z.literal("")),
   temperature: z.coerce.number().min(0).max(2).optional(),
   maxTokens: z.coerce.number().int().min(256).max(128000).optional()
 });
@@ -189,5 +192,7 @@ export const professionalController = {
       res.send(file.buffer);
     }).catch(next);
   },
-  exportFeishu(req, res) { ok(res, professionalService.exportFeishu(req.auth)); }
+  exportFeishu(req, res, next) {
+    professionalService.exportFeishu(req.auth).then((result) => ok(res, result)).catch(next);
+  }
 };
