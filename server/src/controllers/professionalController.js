@@ -91,6 +91,8 @@ const inboxSchema = z.object({
 const customsImportSchema = z.object({
   fileName: z.string().min(2).max(220),
   fileType: z.enum(["csv", "tsv", "xlsx", "xls"]).optional(),
+  fileBase64: z.string().max(12 * 1024 * 1024).optional(),
+  filePath: z.string().max(1000).optional(),
   recognizedFields: z.record(z.string()).optional(),
   records: z.array(z.object({
     importerName: z.string().min(1).max(220),

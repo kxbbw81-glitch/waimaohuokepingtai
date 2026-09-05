@@ -20,7 +20,7 @@ const admin = await authService.ensureAdmin();
 professionalService.ensureProfessionalWorkspace(admin.id);
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || true }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "12mb" }));
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use("/api", router);
 

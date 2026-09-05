@@ -6,6 +6,7 @@ import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./p
 import { aiClient } from "./aiClient.js";
 import { smtpClient } from "./smtpClient.js";
 import { buildProfessionalWorkbook } from "./excelExporter.js";
+import { parseCustomsFile } from "./customsParser.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
@@ -698,7 +699,11 @@ export const professionalService = {
   importCustoms(auth, input) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
-    const incoming = input.records?.length ? input.records.length : 2;
+    const parsedFile = parseCustomsFile(input);
+    const records = parsedFile?.records?.length
+      ? parsedFile.records
+      : (input.records?.length ? input.records : defaultCustomsRecords(null));
+    const incoming = records.length;
     if (quotas.customsRecordsPerMonth === 0) throw upgradeError("customs_import");
     if (quotas.customsRecordsPerMonth !== null) {
       const used = professionalRepository.countCustomsRecordsSince(auth.id, monthStart());
@@ -707,14 +712,13 @@ export const professionalService = {
       }
     }
     const createdAt = now();
-    const records = input.records?.length ? input.records : defaultCustomsRecords(null);
     const customsImport = professionalRepository.createCustomsImport({
       id: input.id || id("cusimp"),
       userId: auth.id,
       fileName: input.fileName || "customs-data.csv",
-      fileType: input.fileType || "csv",
+      fileType: parsedFile?.fileType || input.fileType || "csv",
       rowCount: records.length,
-      recognizedFields: input.recognizedFields || { importerName: "进口商名称", country: "国家或地区", productName: "产品名称", hsCode: "HS 编码", transactionDate: "交易日期" },
+      recognizedFields: parsedFile?.recognizedFields || input.recognizedFields || { importerName: "进口商名称", country: "国家或地区", productName: "产品名称", hsCode: "HS 编码", transactionDate: "交易日期" },
       status: "reviewed",
       createdAt
     });
