@@ -4,6 +4,7 @@ node_modules/
 # 构建产物
 client/dist/
 deploy/*.tar.gz
+.deploy/
 
 # 运行缓存
 .npm-cache/

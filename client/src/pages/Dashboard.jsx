@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../api.js";
-
-const modeLabels = { fast: "快速模式", standard: "标准模式", deep: "深度模式" };
+import { TaskComposer } from "../components/TaskComposer.jsx";
 
 const emptyBoard = {
   customers: { total: 0, highMatch: 0, contactable: 0, top: [] },
@@ -11,18 +10,6 @@ const emptyBoard = {
 };
 
 export function Dashboard({ session, plan, task, tasks = [], workbench, acquisitionSkills = [], onCreateTask, onCancelTask, onSelectTask, onNavigate, onError }) {
-  const [form, setForm] = useState({
-    product: "",
-    market: "",
-    customerType: "进口商 / 分销商",
-    targetCount: "",
-    researchMode: "standard",
-    acquisitionSkillId: "",
-    excludeConditions: "",
-    website: "",
-    notes: ""
-  });
-  const [error, setError] = useState("");
   const [researchUsage, setResearchUsage] = useState(null);
   const board = workbench || emptyBoard;
   const quotas = plan?.quotas || {};
@@ -34,22 +21,6 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
   useEffect(() => {
     request("/research/usage").then(setResearchUsage).catch(() => setResearchUsage(null));
   }, []);
-
-  async function submit(event) {
-    event.preventDefault();
-    setError("");
-    if (!form.product.trim() || !form.market.trim() || !form.customerType.trim()) {
-      setError("请填写产品关键词、目标国家或地区和客户类型。");
-      return;
-    }
-    try {
-      await onCreateTask({ ...form, targetCount: Math.min(Number(form.targetCount) || maxBatch, maxBatch), acquisitionSkillId: form.acquisitionSkillId || acquisitionSkills[0]?.id || "" });
-      setForm({ ...form, product: "", targetCount: "" });
-    } catch (err) {
-      setError(err.message);
-      onError?.(err);
-    }
-  }
 
   const remindersLocked = !isAdmin && !features.followup_reminders;
   const reminderItems = board.todayFollowups.items || [];
@@ -92,7 +63,10 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
               <div>
                 <strong>自动提醒属于增长版能力</strong>
                 <small>跟进日程基础记录不受影响；升级后解锁今日提醒、逾期预警与 3/7/14/30 自动节奏</small>
-                <button className="veilBtn" onClick={() => onNavigate("followups")} type="button">查看基础跟进 →</button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button className="veilBtn" onClick={() => onNavigate("trial")} type="button">升级增长版 ¥599 →</button>
+                  <button className="veilBtn" style={{ background: "rgba(120,215,202,0.2)", color: "#cdeee8", border: "1px solid rgba(120,215,202,0.3)" }} onClick={() => onNavigate("followups")} type="button">查看基础跟进</button>
+                </div>
               </div>
             </div>
           )}
@@ -134,37 +108,9 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
             <div><p className="eyebrow">QUICK START</p><h2>快捷创建开发任务</h2></div>
             <span className="panelStatus">单次最多 {maxBatch} 家 · 并发 {quotas.concurrentTasks ?? 1} 组</span>
           </div>
-          <form className="trialForm taskForm" onSubmit={submit}>
-            <label><span>产品关键词 *</span><input value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })} placeholder="例如：industrial parts / packaging materials" /></label>
-            <label><span>目标国家或地区 *</span><input value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })} placeholder="例如：UAE" /></label>
-            <label><span>客户类型 *</span><input value={form.customerType} onChange={(e) => setForm({ ...form, customerType: e.target.value })} /></label>
-            <label><span>目标客户数量 *（上限 {maxBatch} 家）</span>
-              <input type="number" min="1" max={maxBatch} value={form.targetCount} onChange={(e) => setForm({ ...form, targetCount: e.target.value })} placeholder={`默认 ${maxBatch}`} />
-            </label>
-            <label>
-              <span>获客 skill *（当前可用 {acquisitionSkills.length || 1} 套）</span>
-              <select value={form.acquisitionSkillId} onChange={(e) => setForm({ ...form, acquisitionSkillId: e.target.value })}>
-                {(acquisitionSkills.length ? [{ id: "", name: "WebSearch 买家搜索（默认）" }, ...acquisitionSkills] : [{ id: "", name: "WebSearch 买家搜索（默认）" }]).map((skill) => (
-                  <option key={skill.id || skill.name} value={skill.id}>{skill.name}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>研究模式 *</span>
-              <select value={form.researchMode} onChange={(e) => setForm({ ...form, researchMode: e.target.value })}>
-                <option value="fast">快速模式：优先查找企业官网和产品匹配信息</option>
-                <option value="standard">标准模式：核验官网、业务证据和公开联系方式</option>
-                <option value="deep">深度模式：进一步查找负责人并进行交叉核验</option>
-              </select>
-            </label>
-            <label><span>排除条件和补充要求</span><textarea value={form.excludeConditions} onChange={(e) => setForm({ ...form, excludeConditions: e.target.value })} placeholder="排除零售商、排除无官网公司等" /></label>
-            <p className="browserNote">平台不限制客户开发总量；实际运行受客户自行配置的 AI 模型、搜索服务额度及服务商限速影响。开发信发送前必须人工确认。</p>
-            {error && <p className="formError">{error}</p>}
-            <div className="formActions">
-              <button className="primaryButton" type="submit">开始开发 →</button>
-              <span>批量、并发与 Skill 数量随套餐提升；详见「套餐与公开体验」。</span>
-            </div>
-          </form>
+          <div className="panelBody">
+            <TaskComposer plan={plan} acquisitionSkills={acquisitionSkills} onCreateTask={onCreateTask} onError={onError} submitLabel="开始开发 →" />
+          </div>
         </section>
 
         <section className="modulePanel">

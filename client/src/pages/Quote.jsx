@@ -63,7 +63,7 @@ export function Quote({ plan, leads }) {
           )}
 
           <div className={`gateRow ${features.quote_advanced ? "unlocked" : ""}`}>
-            <span><b>高级报价</b>：AI 自动核价、成本利润测算、多币种、条款合规 —— 转化版能力。</span>
+            <span><b>外贸报价属于增长版模块</b>：探客版不开放；高级报价（AI 自动核价、成本利润测算、多币种、条款合规）为转化版能力。</span>
             {!features.quote_advanced && <button className="upBtn" onClick={() => alert("高级报价属于转化版：预约升级演示后由管理员分配套餐。")} type="button">升级转化版 →</button>}
           </div>
         </div>

@@ -5,20 +5,24 @@ import { request } from "../api.js";
 export function SendMail({ plan, onError }) {
   const [drafts, setDrafts] = useState([]);
   const [mailboxes, setMailboxes] = useState([]);
+  const [sentToday, setSentToday] = useState(0);
   const [mailboxId, setMailboxId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const quotas = plan?.quotas || {};
+  const today = new Date().toISOString().slice(0, 10);
 
   async function load() {
     try {
-      const [draftData, mailboxData] = await Promise.all([
+      const [draftData, mailboxData, sentData] = await Promise.all([
         request("/email-drafts"),
-        request("/mailboxes")
+        request("/mailboxes"),
+        request("/sent-emails").catch(() => ({ sentEmails: [] }))
       ]);
       setDrafts(draftData.drafts || []);
       setMailboxes(mailboxData.mailboxes || []);
       setMailboxId((current) => current || mailboxData.mailboxes?.[0]?.id || "");
+      setSentToday((sentData.sentEmails || []).filter((item) => String(item.sentAt).slice(0, 10) === today).length);
     } catch (err) {
       setError(err.message);
       onError?.(err);
@@ -58,6 +62,10 @@ export function SendMail({ plan, onError }) {
       <div className="viewHeading">
         <div><p className="eyebrow">EMAIL SENDING · 转化版模块</p><h2>邮件发送</h2><p>从开发信草稿一键进入发送流程，全部保留人工确认；每日 {quotas.dailySendLimit ?? 100} 封、{quotas.mailboxLimit ?? 5} 个邮箱内切换。</p></div>
         <span className="panelStatus">发送配额 {quotas.dailySendLimit ?? 100} 封/日</span>
+      </div>
+      <div className="usageStrip">
+        <span className="usageChip">今日发信 <b>{sentToday} / {quotas.dailySendLimit ?? 100} 封</b></span>
+        <span className="usageChip">SMTP 邮箱 <b>{mailboxes.length} / {quotas.mailboxLimit ?? 5} 个</b></span>
       </div>
       <section className="modulePanel">
         <div className="panelBody">

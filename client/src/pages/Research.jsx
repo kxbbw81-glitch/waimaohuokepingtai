@@ -6,6 +6,9 @@ export function Research({ leads, plan, onError }) {
   const [usage, setUsage] = useState(null);
   const [manual, setManual] = useState("");
   const [grade, setGrade] = useState("all");
+  const [dateRange, setDateRange] = useState("all");
+  const [country, setCountry] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [queue, setQueue] = useState([]);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
@@ -22,7 +25,11 @@ export function Research({ leads, plan, onError }) {
   useEffect(() => { loadUsage(); }, []);
 
   const features = plan?.features || {};
-  const candidates = leads.filter((lead) => grade === "all" || (grade === "A" ? lead.fitScore >= 80 : lead.fitScore < 80));
+  const candidates = leads
+    .filter((lead) => grade === "all" || (grade === "A" ? lead.fitScore >= 80 : lead.fitScore < 80))
+    .filter((lead) => dateRange === "all" || new Date(lead.createdAt).getTime() >= Date.now() - Number(dateRange) * 86400000)
+    .filter((lead) => !country.trim() || lead.country.toLowerCase().includes(country.trim().toLowerCase()))
+    .filter((lead) => !keyword.trim() || `${lead.products} ${lead.company}`.toLowerCase().includes(keyword.trim().toLowerCase()));
 
   function enqueue(company, mode) {
     if (queue.some((item) => item.company === company && item.mode === mode)) return;
@@ -36,7 +43,14 @@ export function Research({ leads, plan, onError }) {
     try {
       const data = await request(`/research/${mode}`, { method: "POST", body: { company } });
       setReport(data.report);
-      setQueue((list) => list.map((item) => (item.company === company && item.mode === mode ? { ...item, status: "已完成", grade: data.report.grade, score: data.report.qualityScore } : item)));
+      setQueue((list) => list.map((item) => (item.company === company && item.mode === mode ? {
+        ...item,
+        status: "已完成",
+        grade: data.report.grade,
+        score: data.report.qualityScore,
+        risk: data.report.riskFlags?.length ? "命中风险信号" : "",
+        at: new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+      } : item)));
       loadUsage();
     } catch (err) {
       setQueue((list) => list.map((item) => (item.company === company && item.mode === mode ? { ...item, status: "失败" } : item)));
@@ -72,14 +86,23 @@ export function Research({ leads, plan, onError }) {
           <div className="exportGrid">
             <div className="exportCard">
               <strong>① 从客户线索导入</strong>
-              <small>按评分等级筛选当前任务线索，批量加入背调队列。</small>
-              <select value={grade} onChange={(e) => setGrade(e.target.value)}>
-                <option value="all">全部评分等级</option>
-                <option value="A">A 级（匹配 ≥ 80）</option>
-                <option value="B">B / C 级（匹配 &lt; 80）</option>
-              </select>
+              <small>按任务日期、评分等级、国家与产品关键词筛选线索，批量加入背调队列。</small>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+                <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
+                  <option value="all">全部任务日期</option>
+                  <option value="7">最近 7 天完成的任务</option>
+                  <option value="30">最近 30 天</option>
+                </select>
+                <select value={grade} onChange={(e) => setGrade(e.target.value)}>
+                  <option value="all">全部评分等级</option>
+                  <option value="A">A 级（匹配 ≥ 80）</option>
+                  <option value="B">B / C 级（匹配 &lt; 80）</option>
+                </select>
+                <input placeholder="国家 / 地区筛选" value={country} onChange={(e) => setCountry(e.target.value)} />
+                <input placeholder="产品关键词筛选" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+              </div>
               <button className="go" disabled={!candidates.length} onClick={() => candidates.slice(0, 3).forEach((lead) => enqueue(lead.company, features.deep_research ? "deep" : "lite"))} type="button">
-                {candidates.length ? `筛选出 ${Math.min(3, candidates.length)} 条 → 加入背调队列` : "当前任务暂无线索"}
+                {candidates.length ? `筛选出 ${Math.min(3, candidates.length)} 条 → 加入背调队列` : "没有符合条件的线索"}
               </button>
             </div>
             <div className="exportCard">
@@ -98,15 +121,16 @@ export function Research({ leads, plan, onError }) {
 
           {queue.length > 0 && (
             <table className="leadTable" style={{ marginTop: 14 }}>
-              <thead><tr><th>背调队列</th><th>模式</th><th>状态</th><th>质量分</th><th>分级</th></tr></thead>
+              <thead><tr><th>背调队列 / 报告</th><th>模式</th><th>状态</th><th>质量分</th><th>分级</th><th>风险</th></tr></thead>
               <tbody>
                 {queue.map((item, index) => (
                   <tr key={`${item.company}-${item.mode}-${index}`}>
-                    <td><b>{item.company}</b></td>
+                    <td><b>{item.company}</b><span className="countryCell" style={{ display: "block" }}>{item.at || ""}</span></td>
                     <td>{item.mode === "deep" ? "深度背调" : "轻量背调"}</td>
                     <td>{item.status}{running === item.company ? "…" : ""}</td>
                     <td>{item.score ?? "—"}</td>
                     <td>{item.grade ? `${item.grade} 级` : "—"}</td>
+                    <td>{item.risk ? <span className="riskChip">{item.risk}</span> : "—"}</td>
                   </tr>
                 ))}
               </tbody>

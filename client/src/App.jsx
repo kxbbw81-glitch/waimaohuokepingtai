@@ -138,6 +138,13 @@ export function App() {
     loadSession().then(loadWorkbench).catch(() => setAuthOpen(true));
   }, []);
 
+  // 路由守卫：直接输入 / 修改 URL hash 也能切换视图（后端仍是硬门禁）。
+  useEffect(() => {
+    const onHashChange = () => setActiveView(location.hash.replace("#", "") || "dashboard");
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
   useEffect(() => {
     const timer = setInterval(() => Promise.allSettled([loadSession(), loadWorkbench()]), 4000);
     return () => clearInterval(timer);
@@ -151,7 +158,7 @@ export function App() {
         <div className="workspaceContent">
           {activeView === "dashboard" && <Dashboard session={session} plan={plan} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
           {activeView === "leads" && <Leads leads={leads} plan={plan} onError={handleActionError} />}
-          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} onSelect={selectTask} onCreateTask={createTask} onError={handleActionError} />}
+          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelect={selectTask} onError={handleActionError} />}
           {activeView === "research" && <Research leads={leads} plan={plan} onError={handleActionError} />}
           {activeView === "outreach" && <Outreach leads={leads} plan={plan} onUpgrade={(feature) => openUpgradeForModule(feature)} onNavigate={navigate} />}
           {activeView === "followups" && <Followups plan={plan} onNavigate={navigate} onError={handleActionError} />}

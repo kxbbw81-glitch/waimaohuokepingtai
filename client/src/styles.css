@@ -597,3 +597,4 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
   .moodInline { display: none; }
   .ledgerForm { grid-template-columns: 1fr 1fr; }
 }
+.usageStrip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }

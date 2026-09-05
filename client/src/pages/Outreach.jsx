@@ -41,6 +41,29 @@ export function Outreach({ leads, plan, onUpgrade, onNavigate }) {
           </article>
         ))}
       </div>
+
+      <section className="modulePanel" style={{ marginTop: 18 }}>
+        <div className="panelBody">
+          <div className="exportGrid">
+            <div className={`exportCard ${canSend ? "" : "isLockedCard"}`}>
+              <strong>一键发送</strong>
+              <small>发送前必须人工确认；发送记录与失败重试在「邮件发送」页管理。</small>
+              {canSend
+                ? <button className="go" onClick={() => onNavigate("send")} type="button">去发送</button>
+                : <button className="lockTag" onClick={() => onUpgrade("email_send")} type="button">🔒 转化版</button>}
+            </div>
+            <div className="exportCard">
+              <strong>批量导出</strong>
+              <small>开发信草稿导出 CSV，便于在外部编辑器继续润色（全套餐可用）。</small>
+              <button className="go" onClick={exportCsv} type="button">导出 CSV</button>
+            </div>
+          </div>
+          <div className={`gateRow ${canSend ? "unlocked" : ""}`}>
+            <span><b>一键邮件发送属于转化版模块</b>：开发信的生成、编辑与复制不受影响；升级后解锁 SMTP 发送、发送记录与失败重试。</span>
+            {!canSend && <button className="upBtn" onClick={() => onUpgrade("email_send")} type="button">升级转化版 →</button>}
+          </div>
+        </div>
+      </section>
     </section>
   );
 }

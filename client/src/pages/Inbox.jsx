@@ -37,6 +37,18 @@ export function Inbox({ plan, onError }) {
       </div>
       <section className="modulePanel">
         <div className="panelBody">
+          <div className="exportGrid" style={{ marginBottom: 14 }}>
+            <div className="exportCard">
+              <strong>收件箱</strong>
+              <small>同步客户回复，自动翻译，按意向分级。</small>
+              <button className="go" onClick={load} type="button">刷新收件箱</button>
+            </div>
+            <div className="exportCard">
+              <strong>回复分析</strong>
+              <small>识别询盘意向、推荐下一步动作与跟进节奏。</small>
+              <span className="usageChip">对消息点「AI 分析」</span>
+            </div>
+          </div>
           {error && <p className="formError">{error}</p>}
           {messages.length ? messages.map((message) => (
             <article className="wbCustomer" key={message.id} style={{ alignItems: "flex-start" }}>
