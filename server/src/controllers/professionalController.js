@@ -150,5 +150,18 @@ export const professionalController = {
   listCustomsImports(req, res) { ok(res, { imports: professionalService.listCustomsImports(req.auth) }); },
   importCustoms(req, res) { ok(res, professionalService.importCustoms(req.auth, customsImportSchema.parse(req.body))); },
   listCustomsRecords(req, res) { ok(res, { records: professionalService.listCustomsRecords(req.auth, req.params.id) }); },
-  deleteCustomsImport(req, res) { ok(res, professionalService.deleteCustomsImport(req.auth, req.params.id)); }
+  deleteCustomsImport(req, res) { ok(res, professionalService.deleteCustomsImport(req.auth, req.params.id)); },
+
+  researchUsage(req, res) { ok(res, professionalService.researchUsage(req.auth)); },
+  runLiteResearch(req, res) { ok(res, { report: professionalService.runLiteResearch(req.auth, req.body || {}) }); },
+  runDeepResearch(req, res) { ok(res, { report: professionalService.runDeepResearch(req.auth, req.body || {}) }); },
+
+  exportCsv(req, res) {
+    const file = professionalService.exportCsv(req.auth);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    res.send(file.csv);
+  },
+  exportExcel(req, res) { ok(res, professionalService.exportExcel(req.auth)); },
+  exportFeishu(req, res) { ok(res, professionalService.exportFeishu(req.auth)); }
 };

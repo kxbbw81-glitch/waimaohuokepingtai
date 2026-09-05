@@ -6,9 +6,26 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dbPath = path.resolve(__dirname, "../db/app.sqlite");
 const schemaPath = path.resolve(__dirname, "../db/schema.sql");
+const projectRoot = path.resolve(__dirname, "../..");
+const acquisitionSkillsDir = process.env.ACQUISITION_SKILLS_DIR
+  ? path.resolve(process.env.ACQUISITION_SKILLS_DIR)
+  : path.resolve(projectRoot, "acquisition-skills");
 
 export const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA foreign_keys = ON;");
+
+// 内置 skill 的套餐分级兜底：旧目录的 SKILL.md 没有 min_plan 字段时按此映射。
+const builtinSkillMinPlan = {
+  "websearch-buyer-research": "explorer",
+  "customs-importer-screening": "growth",
+  "social-media-sourcing": "growth",
+  "multilingual-buyer-search": "conversion",
+  "batch-acquisition": "conversion",
+  "similar-customer-recommend": "conversion"
+};
+
+// V5 套餐只对外提供 6 套获客 skill；旧深度核验已并入 deep_research 能力，不再作为获客 skill 出现在列表。
+const deprecatedSkillAgentKeys = new Set(["deep-contact-verification"]);
 
 export function initDatabase() {
   const schema = fs.readFileSync(schemaPath, "utf8");
@@ -17,7 +34,16 @@ export function initDatabase() {
     "ALTER TABLE tasks ADD COLUMN customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商'",
     "ALTER TABLE tasks ADD COLUMN target_count INTEGER NOT NULL DEFAULT 20",
     "ALTER TABLE tasks ADD COLUMN research_mode TEXT NOT NULL DEFAULT 'standard'",
-    "ALTER TABLE tasks ADD COLUMN exclude_conditions TEXT"
+    "ALTER TABLE tasks ADD COLUMN acquisition_skill_id TEXT",
+    "ALTER TABLE tasks ADD COLUMN acquisition_skill_name TEXT",
+    "ALTER TABLE tasks ADD COLUMN exclude_conditions TEXT",
+    "ALTER TABLE acquisition_skills ADD COLUMN source_path TEXT",
+    "ALTER TABLE acquisition_skills ADD COLUMN source_type TEXT NOT NULL DEFAULT 'local_folder'",
+    "ALTER TABLE acquisition_skills ADD COLUMN match_reason TEXT",
+    "ALTER TABLE acquisition_skills ADD COLUMN imported_at TEXT",
+    "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'explorer'",
+    "ALTER TABLE users ADD COLUMN plan_updated_at TEXT",
+    "ALTER TABLE acquisition_skills ADD COLUMN min_plan TEXT NOT NULL DEFAULT 'explorer'"
   ];
   for (const sql of migrations) {
     try {
@@ -26,6 +52,135 @@ export function initDatabase() {
       if (!String(error.message).includes("duplicate column name")) throw error;
     }
   }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_tasks_acquisition_skill_id ON tasks(acquisition_skill_id)");
+  ensureDefaultSkillFolders();
+  syncAcquisitionSkillsFromFolder();
+}
+
+function ensureDefaultSkillFolders() {
+  fs.mkdirSync(acquisitionSkillsDir, { recursive: true });
+  const defaults = [
+    {
+      dir: "websearch-buyer-research",
+      name: "WebSearch 买家搜索",
+      description: "默认公开网页搜索，适合先找企业官网、业务范围和公开联系方式。",
+      isDefault: true
+    },
+    {
+      dir: "customs-importer-screening",
+      name: "海关数据优先筛选",
+      description: "优先使用导入的海关数据聚合进口商，再结合目标产品和市场做匹配。",
+      isDefault: false
+    },
+    {
+      dir: "social-media-sourcing",
+      name: "社媒获客",
+      description: "从公开社交与行业社区线索中发现活跃买家，适合增长版以上用户扩大触达面。",
+      isDefault: false,
+      minPlan: "growth"
+    },
+    {
+      dir: "multilingual-buyer-search",
+      name: "多语言小语种获客",
+      description: "按目标市场本地语言检索买家证据，覆盖非英语市场的公开网页线索。",
+      isDefault: false,
+      minPlan: "conversion"
+    },
+    {
+      dir: "batch-acquisition",
+      name: "批量获客",
+      description: "面向大批量任务的流水线获客路线，适合转化版的大规模客户开发。",
+      isDefault: false,
+      minPlan: "conversion"
+    },
+    {
+      dir: "similar-customer-recommend",
+      name: "老客户相似推荐",
+      description: "基于已有客户画像推荐相似的潜在买家，适合转化版的精准复用。",
+      isDefault: false,
+      minPlan: "conversion"
+    }
+  ];
+  for (const item of defaults) {
+    const skillDir = path.join(acquisitionSkillsDir, item.dir);
+    const skillFile = path.join(skillDir, "SKILL.md");
+    if (fs.existsSync(skillFile)) continue;
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(skillFile, `---\nname: ${item.name}\ndescription: ${item.description}\nis_default: ${item.isDefault ? "true" : "false"}\nmin_plan: ${item.minPlan || "explorer"}\n---\n\n# ${item.name}\n\n${item.description}\n`, "utf8");
+  }
+}
+
+export function syncAcquisitionSkillsFromFolder() {
+  fs.mkdirSync(acquisitionSkillsDir, { recursive: true });
+  const now = new Date().toISOString();
+  const directories = fs.readdirSync(acquisitionSkillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  const importedAgentKeys = [];
+  const deleteDeprecated = db.prepare("DELETE FROM acquisition_skills WHERE source_type = 'local_folder' AND agent_key = ?");
+  const upsert = db.prepare(`
+    INSERT INTO acquisition_skills (id, name, agent_key, description, status, is_default, min_plan, source_path, source_type, match_reason, imported_at, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'active', ?, ?, ?, 'local_folder', ?, ?, ?, ?)
+    ON CONFLICT(agent_key) DO UPDATE SET
+      name = excluded.name,
+      description = excluded.description,
+      status = 'active',
+      is_default = CASE WHEN acquisition_skills.is_default = 1 OR excluded.is_default = 1 THEN 1 ELSE 0 END,
+      min_plan = excluded.min_plan,
+      source_path = excluded.source_path,
+      source_type = excluded.source_type,
+      match_reason = excluded.match_reason,
+      imported_at = COALESCE(acquisition_skills.imported_at, excluded.imported_at),
+      updated_at = excluded.updated_at
+  `);
+  for (const dir of directories) {
+    if (deprecatedSkillAgentKeys.has(dir)) {
+      deleteDeprecated.run(dir);
+      continue;
+    }
+    const skillFile = path.join(acquisitionSkillsDir, dir, "SKILL.md");
+    if (!fs.existsSync(skillFile)) continue;
+    const meta = parseSkillMarkdown(fs.readFileSync(skillFile, "utf8"), dir);
+    importedAgentKeys.push(dir);
+    upsert.run(
+      `skill_${sanitizeId(dir)}`,
+      meta.name,
+      dir,
+      meta.description,
+      meta.isDefault ? 1 : 0,
+      builtinSkillMinPlan[dir] || meta.minPlan,
+      path.relative(projectRoot, skillFile).replaceAll("\\", "/"),
+      "来自平台安装目录 acquisition-skills，只有放入该目录的 skill 才会进入获客列表。",
+      now,
+      now,
+      now
+    );
+  }
+  const localRows = db.prepare("SELECT agent_key FROM acquisition_skills WHERE source_type = 'local_folder'").all();
+  const disable = db.prepare("UPDATE acquisition_skills SET status = 'disabled', updated_at = ? WHERE agent_key = ?");
+  for (const row of localRows) {
+    if (!importedAgentKeys.includes(row.agent_key)) disable.run(now, row.agent_key);
+  }
+}
+
+function parseSkillMarkdown(markdown, fallbackName) {
+  const frontmatter = markdown.match(/^---\s*([\s\S]*?)\s*---/);
+  const bodyName = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
+  const name = frontmatter?.[1].match(/^name:\s*(.+)$/m)?.[1]?.trim() || bodyName || fallbackName;
+  const description = frontmatter?.[1].match(/^description:\s*(.+)$/m)?.[1]?.trim()
+    || markdown.split("\n").find((line) => line.trim() && !line.startsWith("---") && !line.startsWith("#"))?.trim()
+    || "本地获客 skill。";
+  const isDefault = /is_default:\s*true/i.test(frontmatter?.[1] || "") || /default:\s*true/i.test(frontmatter?.[1] || "");
+  const minPlan = frontmatter?.[1].match(/^min_plan:\s*(\S+)$/m)?.[1]?.trim() || "explorer";
+  return { name: stripQuotes(name), description: stripQuotes(description), isDefault, minPlan };
+}
+
+function stripQuotes(value) {
+  return String(value).replace(/^["']|["']$/g, "");
+}
+
+function sanitizeId(value) {
+  return String(value).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
 }
 
 if (process.argv.includes("--init")) {

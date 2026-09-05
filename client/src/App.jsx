@@ -8,33 +8,64 @@ import { Dashboard } from "./pages/Dashboard.jsx";
 import { Leads } from "./pages/Leads.jsx";
 import { Tasks } from "./pages/Tasks.jsx";
 import { Outreach } from "./pages/Outreach.jsx";
-import { LockedPage } from "./pages/LockedPage.jsx";
 import { AdminDashboard } from "./pages/AdminDashboard.jsx";
 import { Followups } from "./pages/Followups.jsx";
-import { Replies } from "./pages/Replies.jsx";
+import { Inbox } from "./pages/Inbox.jsx";
 import { Customs } from "./pages/Customs.jsx";
 import { PublicTrial } from "./pages/PublicTrial.jsx";
 import { CompanyProfile } from "./pages/CompanyProfile.jsx";
+import { Ledger } from "./pages/Ledger.jsx";
+import { Research } from "./pages/Research.jsx";
+import { Quote } from "./pages/Quote.jsx";
+import { SendMail } from "./pages/SendMail.jsx";
+import { Exports } from "./pages/Exports.jsx";
+import { MODULE_PLAN_LABEL, navItems } from "./data/mock.js";
 
 export function App() {
   const [activeView, setActiveView] = useState(location.hash.replace("#", "") || "dashboard");
   const [session, setSession] = useState(null);
   const [task, setTask] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [workbench, setWorkbench] = useState(null);
+  const [acquisitionSkills, setAcquisitionSkills] = useState([]);
   const [user, setUser] = useState(null);
-  const [lockedFeature, setLockedFeature] = useState("");
+  const [upgrade, setUpgrade] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
 
   const leads = task?.leads || [];
   const counts = useMemo(() => ({ leads: leads.length, outreach: leads.filter((lead) => lead.outreachBody).length }), [leads]);
   const isAdmin = user?.role === "admin";
+  const plan = user?.plan || null;
 
   async function loadSession() {
     const data = await request("/session");
     setSession(data.session);
     setUser(data.user);
     setTasks(data.tasks);
+    setAcquisitionSkills(data.acquisitionSkills || []);
     if (data.currentTask) setTask(data.currentTask);
+  }
+
+  async function loadWorkbench() {
+    try {
+      setWorkbench(await request("/workbench"));
+    } catch {
+      setWorkbench(null);
+    }
+  }
+
+  // 后端 403 UPGRADE_REQUIRED 统一接管 → 升级引导弹窗。
+  function handleActionError(error) {
+    if (error?.code === "UPGRADE_REQUIRED") {
+      setUpgrade({
+        featureLabel: error.upgrade?.feature || "",
+        requiredPlan: error.upgrade?.requiredPlan,
+        requiredPlanName: error.upgrade?.requiredPlanName,
+        message: error.message
+      });
+      return true;
+    }
+    return false;
   }
 
   async function loginGuest() {
@@ -43,6 +74,7 @@ export function App() {
     setUser(data.user);
     setAuthOpen(false);
     await loadSession();
+    await loadWorkbench();
   }
 
   async function loginAdmin(values) {
@@ -50,13 +82,18 @@ export function App() {
     setToken(data.token);
     setUser(data.user);
     await loadSession();
+    await loadWorkbench();
     navigate("admin");
   }
 
   async function createTask(values) {
-    const data = await request("/tasks", { method: "POST", body: values });
-    setTask(data.task);
-    await loadSession();
+    try {
+      const data = await request("/tasks", { method: "POST", body: values });
+      setTask(data.task);
+      await loadSession();
+    } catch (error) {
+      if (!handleActionError(error)) throw error;
+    }
   }
 
   async function cancelTask(id) {
@@ -71,15 +108,19 @@ export function App() {
     navigate("leads");
   }
 
-  function navigate(view, locked = null) {
+  function navigate(view) {
     setActiveView(view);
     history.replaceState(null, "", `#${view}`);
-    if (locked) setLockedFeature(locked);
   }
 
-  function lockedAction(feature) {
-    if (user?.role === "admin") return;
-    setLockedFeature(feature);
+  // 导航锁定升级入口（Sidebar / 页内 gateRow 共用）。
+  function openUpgradeForModule(featureKey, label) {
+    setUpgrade({
+      featureLabel: label || navItems.find((item) => item.module === featureKey)?.label || featureKey,
+      requiredPlan: null,
+      requiredPlanName: MODULE_PLAN_LABEL[featureKey] || "更高套餐",
+      message: `「${label || featureKey}」属于${MODULE_PLAN_LABEL[featureKey] || "更高套餐"}模块，升级后立即解锁，不影响已有工作流。`
+    });
   }
 
   function logout() {
@@ -88,38 +129,45 @@ export function App() {
     setSession(null);
     setTask(null);
     setTasks([]);
+    setAcquisitionSkills([]);
+    setWorkbench(null);
     setAuthOpen(true);
   }
 
   useEffect(() => {
-    loadSession().catch(() => setAuthOpen(true));
+    loadSession().then(loadWorkbench).catch(() => setAuthOpen(true));
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => loadSession().catch(() => null), 4000);
+    const timer = setInterval(() => Promise.allSettled([loadSession(), loadWorkbench()]), 4000);
     return () => clearInterval(timer);
   }, []);
 
   return (
     <div className="appShell">
-      <Sidebar activeView={activeView} onNavigate={navigate} counts={counts} user={user} />
+      <Sidebar activeView={activeView} onNavigate={navigate} counts={counts} user={user} onUpgrade={openUpgradeForModule} />
       <main className="mainShell">
-        <TopBar activeView={activeView} session={session} user={user} onQuota={() => setLockedFeature("公开体验额度")} onAdminLogin={() => user?.role === "admin" ? navigate("admin") : setAuthOpen(true)} onLogout={logout} />
+        <TopBar activeView={activeView} user={user} workbench={workbench} onLogout={logout} />
         <div className="workspaceContent">
-          {activeView === "dashboard" && <Dashboard session={session} task={task} onCreateTask={createTask} onCancelTask={cancelTask} />}
-          {activeView === "leads" && <Leads leads={leads} />}
-          {activeView === "tasks" && <Tasks tasks={tasks} onSelect={selectTask} />}
-          {activeView === "outreach" && <Outreach leads={leads} onLocked={lockedAction} />}
-          {activeView === "followups" && (isAdmin ? <Followups leads={leads} /> : <LockedPage title="跟进日程" kicker="04 · FOLLOW-UP CALENDAR" copy="演示人员可查看客户开发流程，但不能写入客户阶段、下次动作和提醒日程。管理员登录后解锁。" onLocked={lockedAction} />)}
-          {activeView === "replies" && (isAdmin ? <Replies leads={leads} /> : <LockedPage title="回复分析" kicker="06 · REPLY INTELLIGENCE" copy="演示人员不连接真实收件箱，也不导入回复内容。管理员登录后可整理回复状态并识别值得继续跟进的客户。" onLocked={lockedAction} />)}
-          {activeView === "customs" && (isAdmin ? <Customs /> : <LockedPage title="海关数据" kicker="07 · CUSTOMS DATA" copy="演示人员不导入 CSV、TSV 或 Excel 海关数据。管理员登录后可进行字段识别、聚合筛选和优先买家判断。" onLocked={lockedAction} />)}
-          {activeView === "trial" && <PublicTrial />}
-          {activeView === "profile" && (isAdmin ? <CompanyProfile /> : <LockedPage title="公司资料与 AI/provider 设置" kicker="COMPANY & AI SETTINGS" copy="演示人员只能查看公开体验流程。管理员登录后可配置企业资料、产品资料、AI 服务和邮箱边界。" onLocked={lockedAction} />)}
-          {activeView === "admin" && <AdminDashboard onSelectTask={selectTask} />}
+          {activeView === "dashboard" && <Dashboard session={session} plan={plan} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
+          {activeView === "leads" && <Leads leads={leads} plan={plan} onError={handleActionError} />}
+          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} onSelect={selectTask} onCreateTask={createTask} onError={handleActionError} />}
+          {activeView === "research" && <Research leads={leads} plan={plan} onError={handleActionError} />}
+          {activeView === "outreach" && <Outreach leads={leads} plan={plan} onUpgrade={(feature) => openUpgradeForModule(feature)} onNavigate={navigate} />}
+          {activeView === "followups" && <Followups plan={plan} onNavigate={navigate} onError={handleActionError} />}
+          {activeView === "ledger" && <Ledger plan={plan} onError={handleActionError} />}
+          {activeView === "inbox" && <Inbox plan={plan} onError={handleActionError} />}
+          {activeView === "customs" && <Customs plan={plan} onError={handleActionError} />}
+          {activeView === "quote" && <Quote plan={plan} leads={leads} />}
+          {activeView === "send" && <SendMail plan={plan} onError={handleActionError} />}
+          {activeView === "exports" && <Exports plan={plan} leads={leads} onError={handleActionError} />}
+          {activeView === "trial" && <PublicTrial currentPlanKey={plan?.key} isAdmin={isAdmin} />}
+          {activeView === "profile" && <CompanyProfile />}
+          {activeView === "admin" && isAdmin && <AdminDashboard onSelectTask={selectTask} onUserChanged={loadSession} />}
         </div>
       </main>
-      <LockDialog feature={lockedFeature} session={session} onClose={() => setLockedFeature("")} />
-      {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} />}
+      <LockDialog upgrade={upgrade} onClose={() => setUpgrade(null)} />
+      {authOpen && <AuthDialog canClose={Boolean(user)} onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} />}
     </div>
   );
 }

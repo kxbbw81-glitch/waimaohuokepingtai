@@ -1,46 +1,73 @@
-import { Building2, LockKeyhole, ShieldCheck } from "lucide-react";
-import { navItems } from "../data/mock.js";
+import { MODULE_PLAN_LABEL, navGroups } from "../data/mock.js";
 
-export function Sidebar({ activeView, onNavigate, counts, user }) {
+export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
+  const plan = user?.plan;
+  const features = plan?.features || {};
   const isAdmin = user?.role === "admin";
+  const quotas = plan?.quotas || {};
+
+  function locked(item) {
+    return Boolean(item.module) && !isAdmin && !features[item.module];
+  }
+
   return (
-    <aside className="sidebar" aria-label="公开体验导航">
+    <aside className="sidebar" aria-label="平台导航">
       <button className="brand" onClick={() => onNavigate("dashboard")} aria-label="回到工作台">
         <span className="brandMark">AI</span>
         <span>
           <strong>AI 外贸客户开发平台</strong>
-          <small>LOCAL WORKBENCH · 4.1</small>
+          <small>LOCAL WORKBENCH · V5</small>
         </span>
       </button>
 
       <nav className="primaryNav">
-        {navItems.map(([key, code, label, locked]) => {
-          const lockedForUser = locked && !isAdmin;
-          return (
-          <button
-            key={key}
-            className={`navItem ${activeView === key ? "isActive" : ""}`}
-            onClick={() => onNavigate(key, lockedForUser ? label : null)}
-            type="button"
-          >
-            <span className="navCode">{code}</span>
-            <span>{label}</span>
-            {key === "leads" && <b>{counts.leads}</b>}
-            {key === "outreach" && <b>{counts.outreach}</b>}
-            {lockedForUser && <LockKeyhole size={13} />}
-          </button>
-          );
-        })}
+        {navGroups.map((group) => (
+          <div key={group.group}>
+            <p className="navGroupLabel">{group.group}</p>
+            {group.items.map((item) => {
+              const isLocked = locked(item);
+              const count = item.key === "leads" ? counts.leads : item.key === "outreach" ? counts.outreach : null;
+              return (
+                <button
+                  key={item.key}
+                  className={`navItem ${activeView === item.key ? "isActive" : ""} ${isLocked ? "isLocked" : ""}`}
+                  onClick={() => (isLocked ? onUpgrade({ feature: item.module, source: "nav" }) : onNavigate(item.key))}
+                  type="button"
+                >
+                  <span className="navIcon">{item.icon}</span>
+                  <span>{item.label}</span>
+                  {count ? <b>{count}</b> : null}
+                  {isLocked && <span className="planBadge">🔒 {MODULE_PLAN_LABEL[item.module]}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      <div className="sidebarFoot">
-        <button className="profileLink" onClick={() => onNavigate("profile", isAdmin ? null : "AI/provider 设置")} type="button">
-          <span className="companyAvatar"><Building2 size={16} /></span>
-          <span><strong>企业与 AI 设置</strong><small>{isAdmin ? "管理员可编辑" : "管理员权限"}</small></span>
-          {!isAdmin && <LockKeyhole size={13} />}
-        </button>
-        <p><ShieldCheck size={13} /> 本地部署工作台。公开体验只检索公开网页，不连接邮箱、不自动发送邮件。</p>
-      </div>
+      {isAdmin ? (
+        <div className="sidebarFoot">
+          <button className="profileLink" onClick={() => onNavigate("admin")} type="button">
+            <span className="companyAvatar">♛</span>
+            <span><strong>管理员后台</strong><small>用户 · 套餐 · 任务审计</small></span>
+          </button>
+        </div>
+      ) : (
+        <div className="planCard">
+          <div className="pcName"><strong>{plan?.name || "探客版"}</strong><span>¥{plan?.price ?? 299}</span></div>
+          <p className="pcQuota">
+            单次 <b>{quotas.maxBatchSize ?? 20} 家</b> · 并发 <b>{quotas.concurrentTasks ?? 1} 组</b><br />
+            获客 Skill <b>{quotas.skillCount ?? 1} 套</b> · 台账 <b>{quotas.customerLedgerLimit === null || quotas.customerLedgerLimit === undefined ? "不限" : quotas.customerLedgerLimit}</b> 条
+          </p>
+          {plan?.key === "conversion" ? (
+            <button className="upgradeBtn allPlans" onClick={() => onNavigate("trial")} type="button">已是最高套餐 ✓</button>
+          ) : (
+            <button className="upgradeBtn" onClick={() => onUpgrade({ source: "planCard" })} type="button">
+              升级{plan?.key === "explorer" ? "增长" : "转化"}版 →
+            </button>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

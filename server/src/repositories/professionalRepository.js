@@ -113,6 +113,12 @@ export const professionalRepository = {
   findFollowup(id, userId) {
     return findByUser("followups", id, userId);
   },
+  hasPendingFollowupForCustomer(userId, customerId) {
+    return db.prepare(`
+      SELECT COUNT(*) AS total FROM followups
+      WHERE user_id = ? AND customer_id = ? AND status = 'pending'
+    `).get(userId, customerId).total > 0;
+  },
   createFollowup(item) {
     db.prepare(`
       INSERT INTO followups (id, user_id, customer_id, due_date, action, status, note, created_at, updated_at)
@@ -227,6 +233,16 @@ export const professionalRepository = {
   },
   listSentEmails(userId) {
     return listByUser("sent_emails", userId, "sent_at DESC");
+  },
+  countSentSince(userId, sinceDate) {
+    return db.prepare("SELECT COUNT(*) AS total FROM sent_emails WHERE user_id = ? AND sent_at >= ?").get(userId, sinceDate).total;
+  },
+  countCustomsRecordsSince(userId, sinceDate) {
+    return db.prepare(`
+      SELECT COALESCE(SUM(cr.row_count), 0) AS total
+      FROM customs_imports cr
+      WHERE cr.user_id = ? AND cr.created_at >= ?
+    `).get(userId, sinceDate).total;
   },
 
   listInbox(userId) {

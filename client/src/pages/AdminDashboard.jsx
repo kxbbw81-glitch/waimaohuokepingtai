@@ -1,33 +1,53 @@
 import { useEffect, useState } from "react";
 import { request } from "../api.js";
 
-export function AdminDashboard({ onSelectTask }) {
+const PLAN_OPTIONS = [
+  { key: "explorer", name: "探客版 ¥299" },
+  { key: "growth", name: "增长版 ¥599" },
+  { key: "conversion", name: "转化版 ¥999" }
+];
+
+export function AdminDashboard({ onSelectTask, onUserChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   async function load() {
     setError("");
     try {
-      const [overview, professional] = await Promise.all([
+      const [overview, professional, skillData] = await Promise.all([
         request("/admin/overview"),
-        request("/professional/overview")
+        request("/professional/overview"),
+        request("/acquisition-skills")
       ]);
-      setData({ ...overview, professional });
+      setData({ ...overview, professional, acquisitionSkills: skillData.skills });
     } catch (err) {
       setError(err.message);
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
-  if (error) {
+  async function changePlan(user, planKey) {
+    setError("");
+    try {
+      await request(`/admin/users/${user.id}/plan`, { method: "PUT", body: { plan: planKey } });
+      setMessage(`已将 ${user.experienceCode} 的套餐调整为 ${PLAN_OPTIONS.find((option) => option.key === planKey)?.name || planKey}。`);
+      load();
+      onUserChanged?.();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  if (error && !data) {
     return <section className="emptyState"><strong>无法进入管理员后台</strong><p>{error}</p></section>;
   }
   if (!data) {
     return <section className="emptyState"><strong>正在读取后台数据</strong><p>请稍候。</p></section>;
   }
+
+  const planCounts = data.stats.planCounts || {};
 
   return (
     <section className="adminView">
@@ -35,25 +55,25 @@ export function AdminDashboard({ onSelectTask }) {
         <div>
           <p className="eyebrow">ADMIN OPERATIONS</p>
           <h2>管理员后台</h2>
-          <p>集中查看访客账号、体验额度、任务执行状态、线索产出和 699 专业版全功能后端配属。这里的数据来自 SQLite 后端。</p>
+          <p>集中管理用户套餐、任务执行状态、线索产出与平台配属。数据来自 SQLite 后端。</p>
         </div>
         <button className="secondaryButton" onClick={load} type="button">刷新数据</button>
       </div>
 
       <section className="adminStats">
         <article><span>用户总数</span><strong>{data.stats.totalUsers}</strong><small>含访客与管理员</small></article>
-        <article><span>访客账号</span><strong>{data.stats.guests}</strong><small>自动创建体验编号</small></article>
-        <article><span>开发任务</span><strong>{data.stats.totalTasks}</strong><small>{data.stats.completedTasks} 个已完成</small></article>
-        <article><span>客户线索</span><strong>{data.stats.totalLeads}</strong><small>已写入数据库</small></article>
+        <article><span>探客版</span><strong>{planCounts.explorer ?? 0}</strong><small>¥299 · 个人起步</small></article>
+        <article><span>增长版</span><strong>{planCounts.growth ?? 0}</strong><small>¥599 · 主推档</small></article>
+        <article><span>转化版</span><strong>{planCounts.conversion ?? 0}</strong><small>¥999 · 完整闭环</small></article>
+        <article><span>开发任务 / 线索</span><strong>{data.stats.totalTasks} / {data.stats.totalLeads}</strong><small>{data.stats.completedTasks} 个任务已完成</small></article>
       </section>
+      {message && <p className="saveToast">{message}</p>}
+      {error && <p className="formError">{error}</p>}
 
       <section className="adminPanel professionalPanel">
         <div className="adminPanelHead">
-          <h3>{data.professional.plan}功能配属</h3>
-          <span>{data.professional.unlockedFeatures.length} 项已解锁</span>
-        </div>
-        <div className="featureMatrix">
-          {data.professional.unlockedFeatures.map((feature) => <span key={feature}>{feature}</span>)}
+          <h3>{data.professional.plan} · 当前账号配属</h3>
+          <span>售后：{data.professional.supportDesc}</span>
         </div>
         <div className="proCounts">
           <span>产品 {data.professional.counts.products}</span>
@@ -67,16 +87,52 @@ export function AdminDashboard({ onSelectTask }) {
         </div>
       </section>
 
+      <section className="adminPanel professionalPanel">
+        <div className="adminPanelHead">
+          <h3>获客 skill 配置</h3>
+          <span>{data.acquisitionSkills.length} 条路线</span>
+        </div>
+        <div className="skillAdminGrid">
+          <div className="skillList">
+            {data.acquisitionSkills.map((skill) => (
+              <article key={skill.id}>
+                <strong>{skill.name}</strong>
+                <span>{skill.agentKey}{skill.minPlan && skill.minPlan !== "explorer" ? ` · ${skill.minPlan === "conversion" ? "转化版" : "增长版"}起` : ""}</span>
+                <p>{skill.description}</p>
+                {skill.sourcePath && <small>{skill.sourcePath}</small>}
+              </article>
+            ))}
+          </div>
+          <section className="skillFolderRule">
+            <p className="eyebrow">LOCAL FOLDER ONLY</p>
+            <h4>获客 skill 导入规则</h4>
+            <p>把获客 skill 文件夹放进平台安装目录的 <code>acquisition-skills/</code>，SKILL.md 中用 <code>min_plan:</code> 标注所需套餐（explorer / growth / conversion）。平台不扫描全局目录，也不在后台手动创建 skill。</p>
+            <pre>{`acquisition-skills/
+  websearch-buyer-research/   explorer
+  customs-importer-screening/ growth
+  multilingual-buyer-search/  conversion
+    SKILL.md`}</pre>
+            <button className="secondaryButton" onClick={load} type="button">重新同步目录</button>
+          </section>
+        </div>
+      </section>
+
       <section className="adminGrid">
         <div className="adminPanel">
-          <div className="adminPanelHead"><h3>用户与额度</h3><span>{data.users.length} 条</span></div>
+          <div className="adminPanelHead"><h3>用户与套餐</h3><span>{data.users.length} 条</span></div>
           <div className="adminTable">
-            <div className="adminTableRow isHead"><span>角色</span><span>体验编号</span><span>额度</span><span>创建时间</span></div>
+            <div className="adminTableRow isHead"><span>角色</span><span>体验编号</span><span>套餐</span><span>创建时间</span></div>
             {data.users.map((user) => (
               <div className="adminTableRow" key={user.id}>
-                <span className={`roleBadge role-${user.role}`}>{user.role === "admin" ? "管理员" : "访客"}</span>
+                <span className={`roleBadge role-${user.role}`}>{user.role === "admin" ? "管理员" : "用户"}</span>
                 <span>{user.experienceCode}</span>
-                <span>{user.allowance.used}/{user.allowance.total}</span>
+                <span>
+                  {user.role === "admin" ? <b>全部能力</b> : (
+                    <select value={user.plan.key} onChange={(event) => changePlan(user, event.target.value)}>
+                      {PLAN_OPTIONS.map((option) => <option key={option.key} value={option.key}>{option.name}</option>)}
+                    </select>
+                  )}
+                </span>
                 <span>{new Date(user.createdAt).toLocaleString("zh-CN")}</span>
               </div>
             ))}
@@ -92,7 +148,7 @@ export function AdminDashboard({ onSelectTask }) {
                 <span><strong>{task.product}</strong><small>{task.market}</small></span>
                 <span>{task.owner?.experienceCode || "—"}</span>
                 <span className={`statusPill status-${task.status}`}>{task.statusText}</span>
-                <span>{task.leadCount}/20</span>
+                <span>{task.leadCount}/{task.targetCount || 20}</span>
                 <button className="textButton" onClick={() => onSelectTask(task.id)} type="button">查看</button>
               </div>
             ))}

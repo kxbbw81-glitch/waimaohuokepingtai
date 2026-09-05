@@ -1,9 +1,12 @@
+import { planView } from "./planService.js";
+
 export function mapUser(row) {
   if (!row) return null;
   return {
     id: row.id,
     email: row.email,
     role: row.role,
+    plan: planView(row),
     experienceCode: row.experience_code,
     allowance: {
       total: row.allowance_total,
@@ -24,6 +27,8 @@ export function mapTask(row, leads = []) {
     customerType: row.customer_type || "进口商 / 分销商",
     targetCount: row.target_count || row.requested_leads || 20,
     researchMode: row.research_mode || "standard",
+    acquisitionSkillId: row.acquisition_skill_id || "",
+    acquisitionSkillName: row.acquisition_skill_name || "WebSearch 买家搜索",
     excludeConditions: row.exclude_conditions || "",
     website: row.website,
     notes: row.notes,

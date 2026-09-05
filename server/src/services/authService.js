@@ -3,6 +3,7 @@ import { userRepository } from "../repositories/userRepository.js";
 import { experienceCode, id } from "../utils/ids.js";
 import { signUser } from "../middleware/auth.js";
 import { mapUser } from "./mapper.js";
+import { professionalService } from "./professionalService.js";
 
 export const authService = {
   async ensureAdmin() {
@@ -16,6 +17,7 @@ export const authService = {
       email,
       passwordHash,
       role: "admin",
+      plan: "conversion",
       experienceCode: experienceCode(),
       allowanceTotal: 999,
       allowanceUsed: 0,
@@ -28,11 +30,13 @@ export const authService = {
       email: null,
       passwordHash: null,
       role: "guest",
+      plan: "explorer",
       experienceCode: experienceCode(),
       allowanceTotal: 1,
       allowanceUsed: 0,
       createdAt: new Date().toISOString()
     });
+    professionalService.ensureProfessionalWorkspace(user.id);
     return { user: mapUser(user), token: signUser(user) };
   },
   async loginAdmin(email, password) {

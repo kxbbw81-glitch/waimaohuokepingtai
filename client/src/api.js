@@ -22,7 +22,12 @@ export async function request(path, options = {}) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.code !== 0) {
-    throw new Error(payload.message || "请求失败");
+    const error = new Error(payload.message || "请求失败");
+    if (payload.code === "UPGRADE_REQUIRED") {
+      error.code = "UPGRADE_REQUIRED";
+      error.upgrade = payload.data || {};
+    }
+    throw error;
   }
   return payload.data;
 }

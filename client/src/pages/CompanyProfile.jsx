@@ -24,10 +24,7 @@ export function CompanyProfile() {
   const [message, setMessage] = useState("");
 
   async function loadSettings() {
-    const [ai, mailboxes] = await Promise.all([
-      request("/ai-settings"),
-      request("/mailboxes")
-    ]);
+    const ai = await request("/ai-settings");
     setAiForm({
       provider: ai.aiSettings.provider,
       baseUrl: ai.aiSettings.baseUrl || "",
@@ -37,18 +34,24 @@ export function CompanyProfile() {
       maxTokens: ai.aiSettings.maxTokens
     });
     setAiStatus(`${ai.aiSettings.status} · ${ai.aiSettings.apiKeyStatus}`);
-    const first = mailboxes.mailboxes[0];
-    if (first) {
-      setMailboxForm({
-        id: first.id,
-        label: first.label,
-        email: first.email,
-        smtpHost: first.smtpHost,
-        smtpPort: first.smtpPort,
-        senderName: first.senderName || "",
-        isDefault: first.isDefault
-      });
-      setMailboxStatus(first.status);
+    // 多邮箱为转化版能力：探客/增长版加载失败时静默降级，不影响 AI 配置。
+    try {
+      const mailboxes = await request("/mailboxes");
+      const first = mailboxes.mailboxes[0];
+      if (first) {
+        setMailboxForm({
+          id: first.id,
+          label: first.label,
+          email: first.email,
+          smtpHost: first.smtpHost,
+          smtpPort: first.smtpPort,
+          senderName: first.senderName || "",
+          isDefault: first.isDefault
+        });
+        setMailboxStatus(first.status);
+      }
+    } catch {
+      setMailboxStatus("多邮箱为转化版能力，当前套餐不可配置");
     }
   }
 
@@ -142,7 +145,7 @@ export function CompanyProfile() {
           <label><span>SMTP Host</span><input value={mailboxForm.smtpHost} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpHost: event.target.value })} /></label>
           <label><span>SMTP Port</span><input type="number" min="1" max="65535" value={mailboxForm.smtpPort} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpPort: event.target.value })} /></label>
           <label><span>发件人名称</span><input value={mailboxForm.senderName} onChange={(event) => setMailboxForm({ ...mailboxForm, senderName: event.target.value })} /></label>
-          <p className="moduleCopy">SMTP 授权码应只保存在服务器本地环境或后续加密密钥存储中，不写入客户表格、页面状态或导出文件。所有邮件发送前均需人工确认。</p>
+          <p className="moduleCopy">SMTP 授权码应只保存在用户电脑的本地部署环境或后续加密密钥存储中，不写入客户表格、页面状态或导出文件。所有邮件发送前均需人工确认。</p>
           <div className="inlineActions"><button className="primaryButton" type="submit">保存邮箱配置</button><button className="secondaryButton" onClick={testMailbox} type="button">测试 SMTP</button></div>
         </form>
       </section>

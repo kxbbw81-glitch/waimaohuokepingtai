@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE,
   password_hash TEXT,
   role TEXT NOT NULL CHECK(role IN ('guest', 'admin')),
+  plan TEXT NOT NULL DEFAULT 'explorer',
+  plan_updated_at TEXT,
   experience_code TEXT UNIQUE NOT NULL,
   allowance_total INTEGER NOT NULL DEFAULT 1,
   allowance_used INTEGER NOT NULL DEFAULT 0,
@@ -17,6 +19,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商',
   target_count INTEGER NOT NULL DEFAULT 20,
   research_mode TEXT NOT NULL DEFAULT 'standard',
+  acquisition_skill_id TEXT,
+  acquisition_skill_name TEXT,
   exclude_conditions TEXT,
   website TEXT,
   notes TEXT,
@@ -31,6 +35,22 @@ CREATE TABLE IF NOT EXISTS tasks (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS acquisition_skills (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  agent_key TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  is_default INTEGER NOT NULL DEFAULT 0,
+  min_plan TEXT NOT NULL DEFAULT 'explorer',
+  source_path TEXT,
+  source_type TEXT NOT NULL DEFAULT 'local_folder',
+  match_reason TEXT,
+  imported_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS leads (
@@ -55,6 +75,15 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS idx_tasks_user_id ON tasks(user_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_leads_task_id ON leads(task_id);
+CREATE INDEX IF NOT EXISTS idx_acquisition_skills_status ON acquisition_skills(status);
+
+CREATE TABLE IF NOT EXISTS feature_usage (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  feature TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feature_usage_user_feature ON feature_usage(user_id, feature, created_at);
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,

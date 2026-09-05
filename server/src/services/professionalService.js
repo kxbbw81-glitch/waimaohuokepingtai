@@ -1,10 +1,43 @@
 import { professionalRepository } from "../repositories/professionalRepository.js";
+import { userRepository } from "../repositories/userRepository.js";
+import { leadRepository } from "../repositories/leadRepository.js";
+import { taskRepository } from "../repositories/taskRepository.js";
+import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./planService.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
+const FOLLOWUP_CADENCE_DAYS = [3, 7, 14, 30];
 
 function now() {
   return new Date().toISOString();
+}
+
+// 本地日期（YYYY-MM-DD）：提醒与配额按用户本机时区计算，不用 UTC。
+function localDate(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function monthStart() {
+  const date = new Date();
+  return localDate(new Date(date.getFullYear(), date.getMonth(), 1));
+}
+
+function plusLocalDays(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localDate(date);
+}
+
+function upgradeError(featureKey) {
+  const required = requiredPlanFor(featureKey);
+  return Object.assign(new Error(`${required.name}功能：${FEATURES[featureKey]?.label || featureKey}，请升级套餐后使用`), {
+    status: 403,
+    code: "UPGRADE_REQUIRED",
+    data: { feature: featureKey, requiredPlan: required.key, requiredPlanName: required.name, requiredPlanPrice: required.price }
+  });
 }
 
 function assertFound(row, message = "数据不存在") {
@@ -184,9 +217,7 @@ function mapCustomsRecord(row) {
 }
 
 function plusDays(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return plusLocalDays(days);
 }
 
 function fillProduct(input = {}) {
@@ -322,23 +353,32 @@ export const professionalService = {
   ensureProfessionalWorkspace(userId) {
     const existing = professionalRepository.counts(userId);
     if (existing.products > 0) return;
+    const user = userRepository.findById(userId);
+    const can = (feature) => hasFeature({ role: user?.role || "guest", plan: user?.plan || "explorer" }, feature);
     const product = this.createProduct({ id: userId }, fillProduct());
     const project = this.createProject({ id: userId }, fillProject({}, product.id));
     const customer = this.createCustomer({ id: userId }, fillCustomer({}, project.id));
-    this.createFollowup({ id: userId }, fillFollowup({}, customer.id));
-    const mailbox = this.createMailbox({ id: userId }, fillMailbox());
+    this.createFollowup({ id: userId }, fillFollowup({ dueDate: plusDays(0), action: "复核客户证据与公开邮箱，人工确认后发送首封开发信。" }, customer.id));
     this.saveAiSettings({ id: userId }, fillAiSettings({ provider: "codex", model: "codex-local", status: "mock_connected" }));
     this.createDraft({ id: userId }, fillDraft({}, customer));
-    this.importInbox({ id: userId }, fillInbox({}, mailbox.id, customer.id));
-    this.importCustoms({ id: userId }, { fileName: "sample-customs-data.csv", fileType: "csv" });
+    // 邮箱 / 收件箱 / 海关种子数据只在对应套餐能力内播种，避免触发配额错误。
+    if (can("email_send")) {
+      const mailbox = this.createMailbox({ id: userId }, fillMailbox());
+      if (can("inbox_ai")) this.importInbox({ id: userId }, fillInbox({}, mailbox.id, customer.id));
+    }
+    if (can("customs_import")) this.importCustoms({ id: userId }, { fileName: "sample-customs-data.csv", fileType: "csv" });
   },
 
   overview(auth) {
-    const userId = auth.id;
+    const user = userRepository.findById(auth.id);
+    const plan = planView(user);
     return {
-      plan: "¥699 专业版",
-      unlockedFeatures: ["远程安装", "不限量开发", "客户核验与评分", "AI个性化开发信", "CSV导出", "专业Excel工作簿", "海关数据导入筛选", "客户台账与跟进计划", "多产品、多项目管理", "一键发送邮件", "多邮箱切换", "AI收件箱/翻译/回复分析"],
-      counts: professionalRepository.counts(userId),
+      plan: `${plan.name} ¥${plan.price}`,
+      planKey: plan.key,
+      supportDesc: plan.supportDesc,
+      quotas: plan.quotas,
+      features: plan.features,
+      counts: professionalRepository.counts(auth.id),
       aiSettings: this.getAiSettings(auth),
       mailboxes: this.listMailboxes(auth)
     };
@@ -400,6 +440,14 @@ export const professionalService = {
     return professionalRepository.listCustomers(auth.id).map(mapCustomer);
   },
   createCustomer(auth, input) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    if (quotas.customerLedgerLimit !== null) {
+      const count = professionalRepository.counts(auth.id).customers;
+      if (count >= quotas.customerLedgerLimit) {
+        throw quotaError("customer_ledger", `当前套餐客户台账上限 ${quotas.customerLedgerLimit} 条，已满。升级套餐可获得更大台账容量。`);
+      }
+    }
     const createdAt = now();
     return mapCustomer(professionalRepository.createCustomer({ id: input.id || id("acct"), userId: auth.id, ...fillCustomer(input), createdAt, updatedAt: createdAt }));
   },
@@ -424,7 +472,33 @@ export const professionalService = {
     const existing = assertFound(professionalRepository.findFollowup(followupId, auth.id));
     const merged = fillFollowup({ ...existing, ...input }, existing.customer_id);
     assertFound(professionalRepository.findCustomer(merged.customerId, auth.id), "客户不存在");
-    return mapFollowup(professionalRepository.updateFollowup(followupId, auth.id, { ...merged, updatedAt: now() }));
+    const updated = mapFollowup(professionalRepository.updateFollowup(followupId, auth.id, { ...merged, updatedAt: now() }));
+    // 跟进生命周期：完成后按 3/7/14/30 节奏自动生成下一条（增长版起能力，探客版保持基础记录）。
+    if (input.status === "done" && existing.status !== "done" && hasFeature(userRepository.findById(auth.id) || {}, "followup_reminders")) {
+      this.createNextFollowup(auth, merged.customerId);
+    }
+    return updated;
+  },
+
+  createNextFollowup(auth, customerId, dueDate = null) {
+    const all = professionalRepository.listFollowups(auth.id).filter((row) => row.customer_id === customerId);
+    const doneCount = all.filter((row) => row.status === "done").length;
+    if (all.some((row) => row.status === "pending")) return null;
+    const step = FOLLOWUP_CADENCE_DAYS[Math.min(doneCount, FOLLOWUP_CADENCE_DAYS.length - 1)];
+    if (doneCount >= FOLLOWUP_CADENCE_DAYS.length) return null;
+    const customer = professionalRepository.findCustomer(customerId, auth.id);
+    const createdAt = now();
+    return mapFollowup(professionalRepository.createFollowup({
+      id: id("fol"),
+      userId: auth.id,
+      customerId,
+      dueDate: dueDate || plusDays(step),
+      action: `第 ${doneCount + 1} 轮跟进（第 ${step} 天节奏）：确认客户进展，推进报价 / 样品 / 成单下一步。`,
+      status: "pending",
+      note: `自动生成 · ${customer?.company || "客户"} · ${FOLLOWUP_CADENCE_DAYS.join("/")} 天节奏`,
+      createdAt,
+      updatedAt: createdAt
+    }));
   },
   deleteFollowup(auth, followupId) {
     professionalRepository.deleteFollowup(followupId, auth.id);
@@ -435,6 +509,15 @@ export const professionalService = {
     return professionalRepository.listMailboxes(auth.id).map(mapMailbox);
   },
   createMailbox(auth, input) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    if (quotas.mailboxLimit === 0) throw upgradeError("multi_mailbox");
+    if (quotas.mailboxLimit !== null) {
+      const count = professionalRepository.counts(auth.id).mailboxes;
+      if (count >= quotas.mailboxLimit) {
+        throw quotaError("multi_mailbox", `当前套餐最多配置 ${quotas.mailboxLimit} 个发件邮箱。`);
+      }
+    }
     const createdAt = now();
     return mapMailbox(professionalRepository.createMailbox({ id: input.id || id("mailbox"), userId: auth.id, ...fillMailbox(input), createdAt, updatedAt: createdAt }));
   },
@@ -470,6 +553,13 @@ export const professionalService = {
     return { deleted: true };
   },
   sendDraft(auth, draftId, input) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    if (quotas.dailySendLimit === 0) throw upgradeError("email_send");
+    const sentToday = professionalRepository.countSentSince(auth.id, localDate());
+    if (sentToday >= quotas.dailySendLimit) {
+      throw quotaError("email_send", `当前套餐每日发送上限 ${quotas.dailySendLimit} 封，今日额度已用完。`);
+    }
     const draft = assertFound(professionalRepository.findDraft(draftId, auth.id), "开发信草稿不存在");
     if (draft.status === "sent_locked") throw Object.assign(new Error("草稿已发送并锁定，不能重复发送"), { status: 409 });
     const customer = assertFound(professionalRepository.findCustomer(draft.customer_id, auth.id), "客户不存在");
@@ -525,6 +615,16 @@ export const professionalService = {
     return professionalRepository.listCustomsImports(auth.id).map(mapCustomsImport);
   },
   importCustoms(auth, input) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    const incoming = input.records?.length ? input.records.length : 2;
+    if (quotas.customsRecordsPerMonth === 0) throw upgradeError("customs_import");
+    if (quotas.customsRecordsPerMonth !== null) {
+      const used = professionalRepository.countCustomsRecordsSince(auth.id, monthStart());
+      if (used + incoming > quotas.customsRecordsPerMonth) {
+        throw quotaError("customs_import", `当前套餐本月海关数据额度 ${quotas.customsRecordsPerMonth} 条，已用 ${used} 条，本次需 ${incoming} 条。`);
+      }
+    }
     const createdAt = now();
     const records = input.records?.length ? input.records : defaultCustomsRecords(null);
     const customsImport = professionalRepository.createCustomsImport({
@@ -559,5 +659,122 @@ export const professionalService = {
   deleteCustomsImport(auth, importId) {
     professionalRepository.deleteCustomsImport(importId, auth.id);
     return { deleted: true };
+  },
+
+  // ===== 客户背调（skill 调用客户自配 API 的 mock 桩，配额真实计数） =====
+  researchUsage(auth) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    const liteUnlimited = quotas.liteResearchPerMonth === null;
+    return {
+      liteQuota: quotas.liteResearchPerMonth,
+      liteUsed: liteUnlimited ? 0 : userRepository.countFeatureUsageSince(auth.id, "lite_research", monthStart()),
+      liteUnlimited,
+      deepUnlocked: hasFeature(user || {}, "deep_research"),
+      deepUnlimited: hasFeature(user || {}, "deep_research"),
+      deepUsed: userRepository.countFeatureUsageSince(auth.id, "deep_research", monthStart())
+    };
+  },
+  runLiteResearch(auth, input = {}) {
+    const user = userRepository.findById(auth.id);
+    const quotas = planQuotas(user);
+    if (quotas.liteResearchPerMonth === 0) throw upgradeError("lite_research");
+    if (quotas.liteResearchPerMonth !== null) {
+      const used = userRepository.countFeatureUsageSince(auth.id, "lite_research", monthStart());
+      if (used >= quotas.liteResearchPerMonth) {
+        throw quotaError("lite_research", `本月轻量背调额度（${quotas.liteResearchPerMonth} 次/月）已用完，升级套餐可获得更高额度。`);
+      }
+    }
+    userRepository.recordFeatureUsage(auth.id, "lite_research", now());
+    const company = input.company || "Unknown Company";
+    const seed = hashString(company);
+    return {
+      type: "lite",
+      company,
+      inputEmail: input.email || "",
+      checks: [
+        { item: "邮箱域名 / MX 记录", result: seed % 7 === 0 ? "未检测到 MX 记录，建议人工复核" : "MX 记录有效，可正常收信", source: "DNS 查询" },
+        { item: "注册信息速查", result: `企业存续 ${3 + (seed % 15)} 年，状态正常`, source: "公开工商目录" },
+        { item: "社媒活跃度", result: ["近 30 天有动态", "活跃度中等", "长期未更新"][seed % 3], source: "公开社媒页面" }
+      ],
+      conclusion: seed % 7 === 0 ? "邮箱存在风险，联系前建议更换公开渠道邮箱。" : "基础信号正常，可进入常规触达节奏。",
+      ranAt: now()
+    };
+  },
+  runDeepResearch(auth, input = {}) {
+    const user = userRepository.findById(auth.id);
+    if (!hasFeature(user || {}, "deep_research")) throw upgradeError("deep_research");
+    userRepository.recordFeatureUsage(auth.id, "deep_research", now());
+    const company = input.company || "Unknown Company";
+    const seed = hashString(company);
+    const dims = [
+      { key: "trade", label: "贸易活跃度", weight: 25, score: 18 + (seed % 8) },
+      { key: "reality", label: "公司真实性", weight: 20, score: 15 + (seed % 6) },
+      { key: "match", label: "需求匹配度", weight: 20, score: 12 + (seed % 8) },
+      { key: "risk", label: "信用风险", weight: 20, score: (seed % 11 === 0) ? 6 : 16 + (seed % 5) },
+      { key: "reach", label: "可触达性", weight: 15, score: 9 + (seed % 7) }
+    ];
+    const risk = dims[3].score < 10;
+    const qualityScore = Math.min(100, dims.reduce((sum, d) => sum + Math.round((d.score / d.weight) * d.weight), 0));
+    const grade = risk ? "C" : qualityScore >= 80 ? "A" : qualityScore >= 60 ? "B" : "C";
+    return {
+      type: "deep",
+      company,
+      qualityScore,
+      grade,
+      riskFlags: risk ? ["命中制裁/黑名单信号 → 已拦截，不进开发流程"] : [],
+      dimensions: dims.map((d) => ({ label: d.label, weight: d.weight, score: Math.min(d.score, d.weight), evidence: [
+        `${d.label}：基于公开来源交叉核验（${["海关记录", "官网", "领英", "制裁名单库", "工商目录"][dims.indexOf(d) % 5]}）`
+      ] })),
+      importRecords: { last12Months: 4 + (seed % 14), avgOrderValue: `US$ ${(8 + (seed % 30))}k` },
+      decisionMaker: { title: ["采购经理", "创始人 / 总经理", "供应链总监"][seed % 3], channel: "领英公开主页" },
+      recommendations: risk
+        ? ["命中风险信号：暂缓投入，保留观察。"]
+        : [`${grade} 级重点跟进`, "生成超级个性化开发信（结合背调事实）", `报价策略：按采购规模留 ${grade === "A" ? "8–12" : "5–8"}% 谈判空间`],
+      sources: ["海关公开记录", "企业官网", "领英公开页面", "制裁与黑名单公开库"],
+      ranAt: now()
+    };
+  },
+
+  // ===== 导出三级：CSV（全套餐）→ 专业 Excel（增长版）→ 飞书（转化版） =====
+  exportCsv(auth) {
+    const tasks = taskRepository.listByUser(auth.id, auth.role);
+    const rows = [["任务", "公司", "国家", "城市", "官网", "产品范围", "匹配度", "可信度", "风险", "创建时间"]];
+    for (const task of tasks) {
+      for (const lead of leadRepository.listByTask(task.id)) {
+        rows.push([task.product, lead.company, lead.country, lead.city, lead.website, lead.products, lead.fit_score, lead.confidence_score, JSON.parse(lead.risk_flags_json || "[]").join("；"), lead.created_at]);
+      }
+    }
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    return { fileName: `leads-${localDate()}.csv`, csv: "\uFEFF" + csv };
+  },
+  exportExcel(auth) {
+    const counts = professionalRepository.counts(auth.id);
+    return {
+      fileName: `workbook-${localDate()}.xlsx`,
+      mock: true,
+      sheets: [
+        { name: "客户台账", rows: counts.customers, features: ["筛选", "公式模板", "分级着色"] },
+        { name: "跟进计划", rows: counts.followups, features: ["到期高亮", "节奏列"] },
+        { name: "开发信记录", rows: counts.drafts, features: ["状态列"] }
+      ],
+      note: "演示桩：正式版在此生成含筛选与公式模板的多 Sheet xlsx（增长版专属能力）。"
+    };
+  },
+  exportFeishu(auth) {
+    const customers = professionalRepository.listCustomers(auth.id);
+    return {
+      synced: customers.length,
+      bitable: "https://mock.feishu.cn/bitable/workbench-demo",
+      tables: ["客户台账", "跟进计划", "开发信记录"],
+      syncedAt: now(),
+      note: "演示桩：正式版通过飞书开放平台 API 写入多维表格（转化版专属能力）。"
+    };
   }
 };
+
+function hashString(value) {
+  let hash = 0;
+  for (let i = 0; i < String(value).length; i++) hash = (hash * 31 + String(value).charCodeAt(i)) >>> 0;
+  return hash;
+}
