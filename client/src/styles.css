@@ -598,3 +598,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
   .ledgerForm { grid-template-columns: 1fr 1fr; }
 }
 .usageStrip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+/* 用量条胶囊（V5 页面内升级标准件） */
+.usageChip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 11px; color: var(--muted); box-shadow: 0 1px 2px rgba(16, 36, 30, 0.04); }
+.usageChip b { color: var(--ink); }
+.usageChip.isLockedChip { border-style: dashed; border-color: var(--line-strong); background: var(--canvas); }
+.usageChip .up { color: var(--amber); font-weight: 800; cursor: pointer; text-decoration: underline; }

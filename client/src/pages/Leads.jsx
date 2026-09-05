@@ -71,17 +71,19 @@ export function Leads({ leads, plan, onError }) {
         <button className="secondaryButton" onClick={exportCustomers} type="button">导出客户</button>
       </div>
 
-      <div className="usageStrip">
-        {liteChip}
-        {deepOn
-          ? <span className="usageChip">深度背调 <b>不限量</b></span>
-          : <span className="usageChip isLockedChip">🔒 深度背调 <b>转化版</b>（海关采购分析、黑名单筛查、决策人识别）</span>}
-      </div>
-
-      {error && <p className="formError">{error}</p>}
-
       <section className="modulePanel">
+        <div className="panelHead">
+          <div><p className="eyebrow">IN-PAGE UPGRADE · ② 页面内升级</p><h2>已核验线索</h2></div>
+          <span className="panelStatus">{leads.length} 条已核验线索</span>
+        </div>
         <div className="panelBody" style={{ paddingTop: 8, overflowX: "auto" }}>
+          <div className="usageStrip" style={{ marginBottom: 10 }}>
+            {liteChip}
+            {deepOn
+              ? <span className="usageChip">深度背调 <b>不限量</b></span>
+              : <span className="usageChip isLockedChip">🔒 深度背调 <b>转化版</b>（海关采购分析、黑名单筛查、决策人识别）</span>}
+          </div>
+          {error && <p className="formError">{error}</p>}
           <table className="leadTable">
             <thead><tr><th>公司</th><th>国家 / 城市</th><th>匹配</th><th>可信</th><th style={{ textAlign: "right" }}>背调</th></tr></thead>
             <tbody>
@@ -115,7 +117,7 @@ function LeadRow({ lead, expanded, onToggle, onResearch, running, deepOn, usage,
   return (
     <>
       <tr className="leadRowClick" onClick={onToggle} style={{ cursor: "pointer" }}>
-        <td><b>{lead.company}</b>{lead.riskFlags.length ? <span className="riskChip" style={{ marginLeft: 8 }}>{lead.riskFlags[0]}</span> : null}</td>
+        <td><b>{lead.company}</b></td>
         <td className="countryCell">{lead.country} · {lead.city}</td>
         <td><span className={`score ${lead.fitScore >= 80 ? "a" : "b"}`}>{lead.fitScore}</span></td>
         <td><span className={`score ${lead.confidenceScore >= 80 ? "a" : "b"}`}>{lead.confidenceScore}</span></td>
@@ -143,6 +145,7 @@ function LeadRow({ lead, expanded, onToggle, onResearch, running, deepOn, usage,
                 <h4>核验判断</h4>
                 <p style={{ fontSize: 12, lineHeight: 1.8 }}>{lead.personalizationHook}</p>
                 <p style={{ fontSize: 12 }}>建议下一步：先人工复核官网和公开邮箱，再生成首封开发信。</p>
+                <div className="riskList" style={{ marginTop: 6 }}>{lead.riskFlags.length ? lead.riskFlags.map((flag) => <span className="riskChip" key={flag}>{flag}</span>) : <span className="cleanChip">未标记明显风险</span>}</div>
                 {report?.leadId === lead.id && (
                   <div style={{ marginTop: 10 }}>
                     <h4>{report.type === "deep" ? `深度背调 · 质量分 ${report.qualityScore}（${report.grade} 级）` : `轻量背调结果`}</h4>
