@@ -147,18 +147,18 @@ export const professionalRepository = {
   createMailbox(mailbox) {
     if (mailbox.isDefault) db.prepare("UPDATE mailboxes SET is_default = 0 WHERE user_id = ?").run(mailbox.userId);
     db.prepare(`
-      INSERT INTO mailboxes (id, user_id, label, email, smtp_host, smtp_port, sender_name, is_default, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(mailbox.id, mailbox.userId, mailbox.label, mailbox.email, mailbox.smtpHost, mailbox.smtpPort, mailbox.senderName, mailbox.isDefault ? 1 : 0, mailbox.status, mailbox.createdAt, mailbox.updatedAt);
+      INSERT INTO mailboxes (id, user_id, label, email, smtp_host, smtp_port, smtp_user, smtp_pass, smtp_secure, sender_name, is_default, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(mailbox.id, mailbox.userId, mailbox.label, mailbox.email, mailbox.smtpHost, mailbox.smtpPort, mailbox.smtpUser, mailbox.smtpPass, mailbox.smtpSecure ? 1 : 0, mailbox.senderName, mailbox.isDefault ? 1 : 0, mailbox.status, mailbox.createdAt, mailbox.updatedAt);
     return this.findMailbox(mailbox.id, mailbox.userId);
   },
   updateMailbox(id, userId, patch) {
     if (patch.isDefault) db.prepare("UPDATE mailboxes SET is_default = 0 WHERE user_id = ?").run(userId);
     db.prepare(`
       UPDATE mailboxes
-      SET label = ?, email = ?, smtp_host = ?, smtp_port = ?, sender_name = ?, is_default = ?, status = ?, updated_at = ?
+      SET label = ?, email = ?, smtp_host = ?, smtp_port = ?, smtp_user = ?, smtp_pass = CASE WHEN ? IS NULL OR ? = '' THEN smtp_pass ELSE ? END, smtp_secure = ?, sender_name = ?, is_default = ?, status = ?, updated_at = ?
       WHERE id = ? AND user_id = ?
-    `).run(patch.label, patch.email, patch.smtpHost, patch.smtpPort, patch.senderName, patch.isDefault ? 1 : 0, patch.status, patch.updatedAt, id, userId);
+    `).run(patch.label, patch.email, patch.smtpHost, patch.smtpPort, patch.smtpUser, patch.smtpPass, patch.smtpPass, patch.smtpPass, patch.smtpSecure ? 1 : 0, patch.senderName, patch.isDefault ? 1 : 0, patch.status, patch.updatedAt, id, userId);
     return this.findMailbox(id, userId);
   },
   deleteMailbox(id, userId) {

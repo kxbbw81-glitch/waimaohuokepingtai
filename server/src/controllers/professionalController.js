@@ -47,6 +47,10 @@ const mailboxSchema = z.object({
   email: z.string().email(),
   smtpHost: z.string().min(2).max(180),
   smtpPort: z.coerce.number().int().min(1).max(65535),
+  smtpUser: z.string().max(220).optional().or(z.literal("")),
+  smtpPass: z.string().max(1000).optional().or(z.literal("")),
+  smtpPassword: z.string().max(1000).optional().or(z.literal("")),
+  smtpSecure: z.boolean().optional(),
   senderName: z.string().max(120).optional(),
   isDefault: z.boolean().optional(),
   status: z.enum(["mock_connected", "connected", "disabled"]).optional()
@@ -128,7 +132,9 @@ export const professionalController = {
   createMailbox(req, res) { ok(res, { mailbox: professionalService.createMailbox(req.auth, mailboxSchema.parse(req.body)) }); },
   updateMailbox(req, res) { ok(res, { mailbox: professionalService.updateMailbox(req.auth, req.params.id, mailboxSchema.partial().parse(req.body)) }); },
   deleteMailbox(req, res) { ok(res, professionalService.deleteMailbox(req.auth, req.params.id)); },
-  testMailbox(req, res) { ok(res, { mailbox: professionalService.testMailbox(req.auth, req.params.id) }); },
+  testMailbox(req, res, next) {
+    professionalService.testMailbox(req.auth, req.params.id).then((mailbox) => ok(res, { mailbox })).catch(next);
+  },
 
   getAiSettings(req, res) { ok(res, { aiSettings: professionalService.getAiSettings(req.auth) }); },
   saveAiSettings(req, res) { ok(res, { aiSettings: professionalService.saveAiSettings(req.auth, aiSettingsSchema.parse(req.body)) }); },
@@ -140,7 +146,13 @@ export const professionalController = {
   createDraft(req, res) { ok(res, { draft: professionalService.createDraft(req.auth, draftSchema.parse(req.body)) }); },
   updateDraft(req, res) { ok(res, { draft: professionalService.updateDraft(req.auth, req.params.id, draftSchema.partial().parse(req.body)) }); },
   deleteDraft(req, res) { ok(res, professionalService.deleteDraft(req.auth, req.params.id)); },
-  sendDraft(req, res) { ok(res, { sentEmail: professionalService.sendDraft(req.auth, req.params.id, sendSchema.parse(req.body)) }); },
+  sendDraft(req, res, next) {
+    try {
+      professionalService.sendDraft(req.auth, req.params.id, sendSchema.parse(req.body)).then((sentEmail) => ok(res, { sentEmail })).catch(next);
+    } catch (error) {
+      next(error);
+    }
+  },
   listSentEmails(req, res) { ok(res, { sentEmails: professionalService.listSentEmails(req.auth) }); },
 
   listInbox(req, res) { ok(res, { messages: professionalService.listInbox(req.auth) }); },

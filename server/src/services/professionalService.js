@@ -4,6 +4,7 @@ import { leadRepository } from "../repositories/leadRepository.js";
 import { taskRepository } from "../repositories/taskRepository.js";
 import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./planService.js";
 import { aiClient } from "./aiClient.js";
+import { smtpClient } from "./smtpClient.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
@@ -35,6 +36,15 @@ function plusLocalDays(days) {
 function upgradeError(featureKey) {
   const required = requiredPlanFor(featureKey);
   return Object.assign(new Error(`${required.name}功能：${FEATURES[featureKey]?.label || featureKey}，请升级套餐后使用`), {
+    status: 403,
+    code: "UPGRADE_REQUIRED",
+    data: { feature: featureKey, requiredPlan: required.key, requiredPlanName: required.name, requiredPlanPrice: required.price }
+  });
+}
+
+function quotaError(featureKey, message) {
+  const required = requiredPlanFor(featureKey);
+  return Object.assign(new Error(message), {
     status: 403,
     code: "UPGRADE_REQUIRED",
     data: { feature: featureKey, requiredPlan: required.key, requiredPlanName: required.name, requiredPlanPrice: required.price }
@@ -128,6 +138,9 @@ function mapMailbox(row) {
     email: row.email,
     smtpHost: row.smtp_host,
     smtpPort: row.smtp_port,
+    smtpUser: row.smtp_user || "",
+    smtpSecure: Boolean(row.smtp_secure),
+    smtpPasswordStatus: row.smtp_pass ? "configured_local" : "not_configured",
     senderName: row.sender_name,
     isDefault: Boolean(row.is_default),
     status: row.status,
@@ -276,6 +289,9 @@ function fillMailbox(input = {}) {
     email: input.email || "sales@example.com",
     smtpHost: input.smtpHost || "smtp.example.com",
     smtpPort: Number(input.smtpPort || 587),
+    smtpUser: input.smtpUser || input.smtp_user || "",
+    smtpPass: input.smtpPass || input.smtpPassword || input.smtp_pass || "",
+    smtpSecure: Boolean(input.smtpSecure ?? input.smtp_secure ?? false),
     senderName: input.senderName || "Sales Team",
     isDefault: Boolean(input.isDefault ?? true),
     status: input.status || "mock_connected"
@@ -586,9 +602,13 @@ export const professionalService = {
     professionalRepository.deleteMailbox(mailboxId, auth.id);
     return { deleted: true };
   },
-  testMailbox(auth, mailboxId) {
-    assertFound(professionalRepository.findMailbox(mailboxId, auth.id), "发件邮箱不存在");
-    return mapMailbox(professionalRepository.markMailboxTested(mailboxId, auth.id, "mock_connected", now()));
+  async testMailbox(auth, mailboxId) {
+    const mailbox = assertFound(professionalRepository.findMailbox(mailboxId, auth.id), "发件邮箱不存在");
+    if (mailbox.status !== "connected") {
+      return mapMailbox(professionalRepository.markMailboxTested(mailboxId, auth.id, "mock_connected", now()));
+    }
+    await smtpClient.verify(mailbox);
+    return mapMailbox(professionalRepository.markMailboxTested(mailboxId, auth.id, "connected", now()));
   },
 
   listDrafts(auth) {
@@ -609,7 +629,7 @@ export const professionalService = {
     professionalRepository.deleteDraft(draftId, auth.id);
     return { deleted: true };
   },
-  sendDraft(auth, draftId, input) {
+  async sendDraft(auth, draftId, input) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
     if (quotas.dailySendLimit === 0) throw upgradeError("email_send");
@@ -623,6 +643,9 @@ export const professionalService = {
     if (!customer.contact_email) throw Object.assign(new Error("客户缺少已核验公开商务邮箱，不能发送"), { status: 400 });
     const mailbox = assertFound(professionalRepository.findMailbox(input.mailboxId, auth.id), "发件邮箱不存在");
     const sentAt = now();
+    const smtpResult = mailbox.status === "connected"
+      ? await smtpClient.send(mailbox, draft, customer)
+      : null;
     const sent = professionalRepository.createSentEmail({
       id: id("sent"),
       userId: auth.id,
@@ -630,8 +653,8 @@ export const professionalService = {
       draftId,
       customerId: customer.id,
       recipientEmail: customer.contact_email,
-      providerMessageId: `mock-${id("msg")}`,
-      status: "sent_mock",
+      providerMessageId: smtpResult?.messageId || `mock-${id("msg")}`,
+      status: smtpResult ? "sent_smtp" : "sent_mock",
       sentAt
     });
     professionalRepository.markDraftSent(draftId, auth.id, sentAt);

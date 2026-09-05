@@ -374,6 +374,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
 .profileForm { display: grid; gap: 14px; }
 .profileForm label { display: grid; gap: 7px; }
 .profileForm span { color: #344054; font-size: 11px; font-weight: 900; }
+.profileForm .checkLine { display: flex; align-items: center; gap: 10px; }
+.profileForm .checkLine input { width: 16px; height: 16px; }
+.profileForm .checkLine span { line-height: 1.5; }
 .settingsStatus { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; background: #f8fafc; border: 1px solid var(--line); }
 .settingsStatus span { color: var(--muted); font-family: Consolas, monospace; font-size: 10px; }
 .settingsStatus strong { color: var(--accent-strong); font-size: 12px; overflow-wrap: anywhere; }

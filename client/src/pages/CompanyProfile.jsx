@@ -16,8 +16,12 @@ export function CompanyProfile() {
     email: "sales@example.com",
     smtpHost: "smtp.example.com",
     smtpPort: 587,
+    smtpUser: "",
+    smtpPass: "",
+    smtpSecure: false,
     senderName: "Sales Team",
-    isDefault: true
+    isDefault: true,
+    status: "mock_connected"
   });
   const [aiStatus, setAiStatus] = useState("未读取");
   const [mailboxStatus, setMailboxStatus] = useState("未读取");
@@ -45,10 +49,14 @@ export function CompanyProfile() {
           email: first.email,
           smtpHost: first.smtpHost,
           smtpPort: first.smtpPort,
+          smtpUser: first.smtpUser || "",
+          smtpPass: "",
+          smtpSecure: first.smtpSecure || false,
           senderName: first.senderName || "",
-          isDefault: first.isDefault
+          isDefault: first.isDefault,
+          status: first.status
         });
-        setMailboxStatus(first.status);
+        setMailboxStatus(`${first.status} · ${first.smtpPasswordStatus}`);
       }
     } catch {
       setMailboxStatus("多邮箱为转化版能力，当前套餐不可配置");
@@ -82,8 +90,8 @@ export function CompanyProfile() {
     const data = mailboxForm.id
       ? await request(`/mailboxes/${mailboxForm.id}`, { method: "PUT", body })
       : await request("/mailboxes", { method: "POST", body });
-    setMailboxForm({ ...mailboxForm, id: data.mailbox.id });
-    setMailboxStatus(data.mailbox.status);
+    setMailboxForm({ ...mailboxForm, id: data.mailbox.id, smtpPass: "" });
+    setMailboxStatus(`${data.mailbox.status} · ${data.mailbox.smtpPasswordStatus}`);
     setMessage("SMTP 发件邮箱配置已保存到本地数据库。授权码不在页面回显。");
   }
 
@@ -93,8 +101,8 @@ export function CompanyProfile() {
       return;
     }
     const data = await request(`/mailboxes/${mailboxForm.id}/test`, { method: "POST", body: {} });
-    setMailboxStatus(data.mailbox.status);
-    setMessage("SMTP 连接测试完成。当前为本地 Mock 测试，真实 SMTP 发送仍需正式授权码。");
+    setMailboxStatus(`${data.mailbox.status} · ${data.mailbox.smtpPasswordStatus}`);
+    setMessage(data.mailbox.status === "connected" ? "SMTP 真实连接测试通过。" : "Mock 邮箱测试完成；切换为真实 SMTP 后会执行 verify。");
   }
 
   return (
@@ -144,7 +152,18 @@ export function CompanyProfile() {
           <label><span>发件邮箱</span><input value={mailboxForm.email} onChange={(event) => setMailboxForm({ ...mailboxForm, email: event.target.value })} /></label>
           <label><span>SMTP Host</span><input value={mailboxForm.smtpHost} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpHost: event.target.value })} /></label>
           <label><span>SMTP Port</span><input type="number" min="1" max="65535" value={mailboxForm.smtpPort} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpPort: event.target.value })} /></label>
+          <label>
+            <span>连接模式</span>
+            <select value={mailboxForm.status} onChange={(event) => setMailboxForm({ ...mailboxForm, status: event.target.value })}>
+              <option value="mock_connected">Mock 连接（演示）</option>
+              <option value="connected">真实 SMTP</option>
+              <option value="disabled">停用</option>
+            </select>
+          </label>
+          <label><span>SMTP 用户名</span><input value={mailboxForm.smtpUser} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpUser: event.target.value })} placeholder="通常为完整邮箱地址" /></label>
+          <label><span>SMTP 授权码</span><input type="password" value={mailboxForm.smtpPass} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpPass: event.target.value })} placeholder="保存后不回显；留空表示沿用本地已保存授权码" /></label>
           <label><span>发件人名称</span><input value={mailboxForm.senderName} onChange={(event) => setMailboxForm({ ...mailboxForm, senderName: event.target.value })} /></label>
+          <label className="checkLine"><input type="checkbox" checked={mailboxForm.smtpSecure} onChange={(event) => setMailboxForm({ ...mailboxForm, smtpSecure: event.target.checked })} /><span>使用 SSL/TLS secure 连接（常见 465 端口开启）</span></label>
           <p className="moduleCopy">SMTP 授权码应只保存在用户电脑的本地部署环境或后续加密密钥存储中，不写入客户表格、页面状态或导出文件。所有邮件发送前均需人工确认。</p>
           <div className="inlineActions"><button className="primaryButton" type="submit">保存邮箱配置</button><button className="secondaryButton" onClick={testMailbox} type="button">测试 SMTP</button></div>
         </form>
