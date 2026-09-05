@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { request } from "../api.js";
 
-// 客户线索（页面内升级）：用量条 + 线索表格（含背调列）+ 说明条，行点击展开证据详情。
-// 轻量背调按月配额（探客 90 / 增长 900 / 转化不限），深度背调为转化版能力。
+// 客户线索（页面内升级）：卡片式三栏布局。
+// 每张卡：公司信息（名称/介绍/匹配/可信）+ 公开证据与来源 + 核验判断与背调。
 export function Leads({ leads, plan, onError }) {
   const [usage, setUsage] = useState(null);
-  const [report, setReport] = useState(null);
-  const [expanded, setExpanded] = useState("");
+  const [reports, setReports] = useState({});
   const [running, setRunning] = useState("");
   const [error, setError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
@@ -21,10 +20,9 @@ export function Leads({ leads, plan, onError }) {
   async function runResearch(lead) {
     setRunning(lead.id);
     setError("");
-    setExpanded(lead.id);
     try {
       const data = await request(`/research/${deepOn ? "deep" : "lite"}`, { method: "POST", body: { company: lead.company, email: "" } });
-      setReport({ leadId: lead.id, ...data.report });
+      setReports((current) => ({ ...current, [lead.id]: data.report }));
       setUsage(await request("/research/usage"));
     } catch (err) {
       setError(err.message);
@@ -67,105 +65,121 @@ export function Leads({ leads, plan, onError }) {
   return (
     <section className="view">
       <div className="viewHeading">
-        <div><p className="eyebrow">VERIFIED PROSPECTS · 页面内升级</p><h2>客户线索</h2><p>官网、公开证据、评分与风险来自当前选中的任务；点击行展开证据详情，背调按月配额。</p></div>
+        <div><p className="eyebrow">VERIFIED PROSPECTS · 页面内升级</p><h2>客户线索</h2><p>每条线索 = 公司信息 + 公开证据与来源 + 核验判断与背调，全部可追溯、可人工复核。</p></div>
         <button className="secondaryButton" onClick={exportCustomers} type="button">导出客户</button>
       </div>
 
-      <section className="modulePanel">
-        <div className="panelHead">
-          <div><p className="eyebrow">IN-PAGE UPGRADE · ② 页面内升级</p><h2>已核验线索</h2></div>
-          <span className="panelStatus">{leads.length} 条已核验线索</span>
-        </div>
-        <div className="panelBody" style={{ paddingTop: 8, overflowX: "auto" }}>
-          <div className="usageStrip" style={{ marginBottom: 10 }}>
-            {liteChip}
-            {deepOn
-              ? <span className="usageChip">深度背调 <b>不限量</b></span>
-              : <span className="usageChip isLockedChip">🔒 深度背调 <b>转化版</b>（海关采购分析、黑名单筛查、决策人识别）</span>}
-          </div>
-          {error && <p className="formError">{error}</p>}
-          <table className="leadTable">
-            <thead><tr><th>公司</th><th>国家 / 城市</th><th>匹配</th><th>可信</th><th style={{ textAlign: "right" }}>背调</th></tr></thead>
-            <tbody>
-              {leads.map((lead) => (
-                <LeadRow
-                  key={lead.id}
-                  lead={lead}
-                  expanded={expanded === lead.id}
-                  onToggle={() => setExpanded(expanded === lead.id ? "" : lead.id)}
-                  onResearch={() => runResearch(lead)}
-                  running={running === lead.id}
-                  deepOn={deepOn}
-                  usage={usage}
-                  report={report}
-                />
-              ))}
-            </tbody>
-          </table>
-          <div className={`gateRow ${deepOn ? "unlocked" : ""}`} style={{ marginTop: 12 }}>
-            <span><b>轻量背调（邮箱/MX 验证、注册信息速查、社媒活跃度）</b>：探客版 90 次/月，增长版 900 次/月；转化版轻量不限，并升级为深度背调不限量（海关采购分析、黑名单筛查、决策人识别）。背调由获客 skill 调用客户自配 API 执行。</span>
-            {!deepOn && <button className="upBtn" onClick={() => onError?.({ code: "UPGRADE_REQUIRED", upgrade: { requiredPlan: "growth", requiredPlanName: "增长版" }, message: "背调加量与深度背调需要升级套餐。" })} type="button">升级增长版 →</button>}
-          </div>
-        </div>
-      </section>
+      <div className="usageStrip">
+        {liteChip}
+        {deepOn
+          ? <span className="usageChip">深度背调 <b>不限量</b></span>
+          : <span className="usageChip isLockedChip">🔒 深度背调 <b>转化版</b>（海关采购分析、黑名单筛查、决策人识别）</span>}
+      </div>
+
+      {error && <p className="formError">{error}</p>}
+
+      <div className="leadCards">
+        {leads.map((lead, index) => (
+          <LeadCard
+            key={lead.id}
+            lead={lead}
+            index={index}
+            onResearch={() => runResearch(lead)}
+            running={running === lead.id}
+            deepOn={deepOn}
+            report={reports[lead.id]}
+          />
+        ))}
+      </div>
+
+      <div className={`gateRow ${deepOn ? "unlocked" : ""}`} style={{ marginTop: 14 }}>
+        <span><b>轻量背调（邮箱/MX 验证、注册信息速查、社媒活跃度）</b>：探客版 90 次/月，增长版 900 次/月；转化版轻量不限，并升级为深度背调不限量（海关采购分析、黑名单筛查、决策人识别）。背调由获客 skill 调用客户自配 API 执行。</span>
+        {!deepOn && <button className="upBtn" onClick={() => onError?.({ code: "UPGRADE_REQUIRED", upgrade: { requiredPlan: "growth", requiredPlanName: "增长版" }, message: "背调加量与深度背调需要升级套餐。" })} type="button">升级增长版 →</button>}
+      </div>
       {exportMessage && <p className="saveToast">{exportMessage}</p>}
     </section>
   );
 }
 
-function LeadRow({ lead, expanded, onToggle, onResearch, running, deepOn, usage, report }) {
+function gradeOf(fit) {
+  return fit >= 84 ? "A 级客户" : fit >= 80 ? "B 级客户" : "C 级客户";
+}
+
+function LeadCard({ lead, index, onResearch, running, deepOn, report }) {
+  const linkedin = `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(lead.company)}`;
+  const google = `https://www.google.com/search?q=${encodeURIComponent(`${lead.company} ${lead.country}`)}`;
   return (
-    <>
-      <tr className="leadRowClick" onClick={onToggle} style={{ cursor: "pointer" }}>
-        <td><b>{lead.company}</b></td>
-        <td className="countryCell">{lead.country} · {lead.city}</td>
-        <td><span className={`score ${lead.fitScore >= 80 ? "a" : "b"}`}>{lead.fitScore}</span></td>
-        <td><span className={`score ${lead.confidenceScore >= 80 ? "a" : "b"}`}>{lead.confidenceScore}</span></td>
-        <td style={{ textAlign: "right" }}>
-          <button
-            className="miniBtn"
-            disabled={running}
-            onClick={(event) => { event.stopPropagation(); onResearch(); }}
-            type="button"
-          >
-            {running ? "背调中…" : deepOn ? "深度背调" : `轻量背调${usage && !usage.liteUnlimited ? ` · 余 ${Math.max(0, usage.liteQuota - usage.liteUsed)}` : ""}`}
+    <article className="leadCard">
+      <header className="lcHead">
+        <span className="lcNum">{String(index + 1).padStart(2, "0")}</span>
+        <div className="lcTitle">
+          <span className="lcLoc">{lead.country} · {lead.city} · {gradeOf(lead.fitScore)}</span>
+          <h3>{lead.company}</h3>
+          <p className="lcIntro">{lead.products}</p>
+        </div>
+        <div className="lcScores">
+          <span className="scoreBadge">匹配 <b>{lead.fitScore}</b></span>
+          <span className="scoreBadge alt">可信 <b>{lead.confidenceScore}</b></span>
+          <button className="researchBtn" disabled={running} onClick={onResearch} type="button">
+            {running ? "背调中…" : deepOn ? "深度背调" : "轻量背调"}
           </button>
-        </td>
-      </tr>
-      {expanded && (
-        <tr>
-          <td colSpan={5} style={{ background: "var(--canvas)" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        </div>
+      </header>
+      <div className="lcBody">
+        <section className="lcCell">
+          <h4>公开证据</h4>
+          <ul>{lead.evidence.map((item) => <li key={item}>{item}</li>)}</ul>
+          <div className="lcSources">
+            <a href={lead.website} target="_blank" rel="noreferrer">企业官网</a>
+            <a href={linkedin} target="_blank" rel="noreferrer">领英检索</a>
+            <a href={google} target="_blank" rel="noreferrer">谷歌检索</a>
+          </div>
+          <p className="lcMail">公开商务邮箱：待人工核验</p>
+        </section>
+        <section className="lcCell">
+          <h4>核验判断</h4>
+          <p>{lead.personalizationHook}</p>
+          <p className="lcNext">建议下一步：先人工复核官网和公开邮箱，再生成首封开发信。</p>
+          <div className="lcRisks">
+            {lead.riskFlags.length
+              ? lead.riskFlags.map((flag) => <span className="riskChip" key={flag}>{flag}</span>)
+              : <span className="cleanChip">未标记明显风险</span>}
+          </div>
+        </section>
+        <section className="lcCell lcResearch">
+          <h4>背调结果</h4>
+          {report ? (
+            report.type === "deep" ? (
               <div>
-                <h4>公开证据</h4>
-                <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12, lineHeight: 1.8 }}>{lead.evidence.map((item) => <li key={item}>{item}</li>)}</ul>
-                <div className="sourceLinks"><a href={lead.website} target="_blank" rel="noreferrer">企业官网</a><span>公开商务邮箱：待核验</span></div>
-              </div>
-              <div>
-                <h4>核验判断</h4>
-                <p style={{ fontSize: 12, lineHeight: 1.8 }}>{lead.personalizationHook}</p>
-                <p style={{ fontSize: 12 }}>建议下一步：先人工复核官网和公开邮箱，再生成首封开发信。</p>
-                <div className="riskList" style={{ marginTop: 6 }}>{lead.riskFlags.length ? lead.riskFlags.map((flag) => <span className="riskChip" key={flag}>{flag}</span>) : <span className="cleanChip">未标记明显风险</span>}</div>
-                {report?.leadId === lead.id && (
-                  <div style={{ marginTop: 10 }}>
-                    <h4>{report.type === "deep" ? `深度背调 · 质量分 ${report.qualityScore}（${report.grade} 级）` : `轻量背调结果`}</h4>
-                    {report.riskFlags?.length > 0 && <p className="formError">{report.riskFlags.join("；")}</p>}
-                    {report.type === "deep"
-                      ? report.dimensions.map((dim) => (
-                        <div className="quotaRow" key={dim.label} style={{ marginBottom: 6 }}>
-                          <div className="qrLabel"><b>{dim.label}（{dim.weight}）</b><span>{dim.score}</span></div>
-                          <div className="quotaTrack"><span style={{ width: `${(dim.score / dim.weight) * 100}%` }} /></div>
-                        </div>
-                      ))
-                      : <table className="leadTable"><tbody>{report.checks.map((check) => <tr key={check.item}><td>{check.item}</td><td>{check.result}</td><td>{check.source}</td></tr>)}</tbody></table>}
+                <p className="lcScoreLine">质量分 <b>{report.qualityScore}</b> · {report.grade} 级</p>
+                {report.riskFlags?.length > 0 && <p className="formError">{report.riskFlags.join("；")}</p>}
+                {report.dimensions.map((dim) => (
+                  <div className="quotaRow" key={dim.label} style={{ marginBottom: 6 }}>
+                    <div className="qrLabel"><b>{dim.label}</b><span>{dim.score}/{dim.weight}</span></div>
+                    <div className="quotaTrack"><span style={{ width: `${(dim.score / dim.weight) * 100}%` }} /></div>
                   </div>
-                )}
+                ))}
+                <p className="lcHint">{report.recommendations[0]}</p>
               </div>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+            ) : (
+              <div>
+                {report.checks.map((check) => (
+                  <div className="lcCheck" key={check.item}>
+                    <b>{check.item}</b>
+                    <span>{check.result}</span>
+                    <small>{check.source}</small>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <p className="lcHint">
+              {deepOn ? "点击右上「深度背调」执行五维评分卡：贸易活跃度 / 公司真实性 / 需求匹配 / 信用风险 / 可触达性。" : "点击右上「轻量背调」执行邮箱 MX、注册信息与社媒活跃度核查。"}
+            </p>
+          )}
+        </section>
+      </div>
+    </article>
   );
 }
 

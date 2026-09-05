@@ -604,3 +604,72 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
 .usageChip b { color: var(--ink); }
 .usageChip.isLockedChip { border-style: dashed; border-color: var(--line-strong); background: var(--canvas); }
 .usageChip .up { color: var(--amber); font-weight: 800; cursor: pointer; text-decoration: underline; }
+
+/* ===== 客户线索卡片（V5 精修版） ===== */
+.leadCards { display: grid; gap: 16px; }
+.leadCard {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: var(--shadow); overflow: hidden; transition: border-color 150ms ease, transform 150ms ease;
+}
+.leadCard:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.lcHead {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px;
+  padding: 16px 20px; border-bottom: 1px solid #edf2ef;
+  background: linear-gradient(180deg, rgba(15, 118, 110, 0.04), transparent);
+}
+.lcNum {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  color: var(--accent-strong); background: var(--accent-soft);
+  border: 1px solid #cfeee8; border-radius: 8px;
+  font-family: Consolas, monospace; font-size: 13px; font-weight: 900;
+}
+.lcTitle { min-width: 0; }
+.lcLoc { display: block; margin-bottom: 3px; color: var(--muted); font-family: Consolas, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.lcTitle h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: 0.01em; }
+.lcIntro { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lcScores { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.scoreBadge {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 12px;
+  background: var(--accent-soft); border: 1px solid #cfeee8; border-radius: 999px;
+  color: var(--accent-strong); font-size: 11px; font-weight: 700;
+}
+.scoreBadge b { font-family: Consolas, monospace; font-size: 15px; font-weight: 900; }
+.scoreBadge.alt { background: var(--amber-soft); border-color: #ecd9b8; color: #8a5a12; }
+.researchBtn {
+  padding: 8px 16px; border: 0; border-radius: 6px;
+  color: #fff; background: linear-gradient(135deg, var(--accent), #0c7263);
+  font-size: 12px; font-weight: 800; box-shadow: 3px 3px 0 rgba(15, 138, 120, 0.18); cursor: pointer;
+}
+.researchBtn:hover { filter: brightness(1.06); }
+.researchBtn:disabled { opacity: 0.6; cursor: wait; box-shadow: none; }
+.lcBody { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 14px 20px 18px; }
+.lcCell { padding: 12px 14px; background: var(--canvas); border: 1px solid #e7ede9; border-radius: 8px; min-width: 0; }
+.lcCell h4 {
+  margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--line);
+  color: var(--accent-strong); font-family: Consolas, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.lcCell ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.lcCell ul li { position: relative; padding-left: 14px; color: var(--graphite); font-size: 12px; line-height: 1.7; }
+.lcCell ul li::before { content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.lcCell p { margin: 0 0 6px; color: var(--graphite); font-size: 12px; line-height: 1.7; }
+.lcSources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lcSources a {
+  padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 4px;
+  background: #fff; color: var(--accent-strong); font-size: 11px; font-weight: 700; text-decoration: none;
+}
+.lcSources a:hover { border-color: var(--accent); background: var(--accent-soft); }
+.lcMail { margin-top: 8px !important; color: var(--muted) !important; font-size: 11px !important; }
+.lcNext { color: var(--muted) !important; }
+.lcRisks { display: flex; flex-wrap: wrap; gap: 6px; }
+.lcResearch .lcHint { color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+.lcScoreLine { font-size: 13px; font-weight: 700; color: var(--accent-strong); }
+.lcCheck { display: grid; gap: 2px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.lcCheck:last-child { border-bottom: 0; }
+.lcCheck b { font-size: 11.5px; color: var(--ink); }
+.lcCheck span { font-size: 11.5px; color: var(--graphite); line-height: 1.6; }
+.lcCheck small { color: var(--muted); font-size: 10.5px; }
+@media (max-width: 1100px) {
+  .lcBody { grid-template-columns: 1fr; }
+  .lcHead { grid-template-columns: auto minmax(0, 1fr); }
+  .lcScores { grid-column: 1 / -1; justify-content: flex-start; }
+}

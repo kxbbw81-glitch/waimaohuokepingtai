@@ -748,7 +748,45 @@ export const professionalService = {
       createdAt
     }));
     professionalRepository.createCustomsRecords(normalizedRecords);
-    return { import: mapCustomsImport(customsImport), records: normalizedRecords };
+    return {
+      import: mapCustomsImport(customsImport),
+      records: normalizedRecords,
+      usedTemplate: Boolean(parsedFile?.usedTemplate),
+      rowErrors: parsedFile?.rowErrors || [],
+      skippedRows: parsedFile?.skippedRows || 0
+    };
+  },
+
+  // 标准导入模板：固定 6 列表头 + 示例行 + 填写说明，导入时表头直读、无需识别。
+  async customsTemplate() {
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "AI 外贸客户开发平台";
+    const sheet = workbook.addWorksheet("海关数据");
+    const headers = ["进口商名称", "国家或地区", "产品名称", "HS编码", "交易日期", "交易数量"];
+    sheet.addRow(headers);
+    sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F8A78" } };
+    sheet.getRow(1).height = 22;
+    sheet.columns = [
+      { width: 34 }, { width: 18 }, { width: 36 }, { width: 14 }, { width: 16 }, { width: 12 }
+    ];
+    sheet.addRow(["Euro Trading Import BV", "Netherlands", "Industrial spare parts", "391690", "2026-08-12", 7]);
+    sheet.addRow(["示例贸易公司（导入前删除本行）", "United States", "Packaging components", "392390", "2026-08-03", 5]);
+    const guide = workbook.addWorksheet("填写说明");
+    guide.columns = [{ width: 16 }, { width: 10 }, { width: 80 }];
+    guide.addRow(["字段", "是否必填", "说明"]);
+    guide.getRow(1).font = { bold: true };
+    [
+      ["进口商名称", "必填", "公司全称；为空的行会被跳过并在导入结果中提示"],
+      ["国家或地区", "建议填写", "中文或英文国名；影响聚合筛选与优先买家判断"],
+      ["产品名称", "必填", "产品/品类描述，英文为佳"],
+      ["HS编码", "选填", "6-10 位海关编码；填写后匹配分更高"],
+      ["交易日期", "建议填写", "格式 YYYY-MM-DD（如 2026-08-12）；其他格式会提示但不拦截"],
+      ["交易数量", "选填", "正整数，默认按 1 计"]
+    ].forEach((row) => guide.addRow(row));
+    const buffer = await workbook.xlsx.writeBuffer();
+    return { fileName: "海关数据导入模板.xlsx", buffer };
   },
   listCustomsRecords(auth, importId) {
     assertFound(professionalRepository.findCustomsImport(importId, auth.id), "海关导入批次不存在");

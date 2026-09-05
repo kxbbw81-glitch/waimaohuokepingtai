@@ -4,6 +4,9 @@ import XLSX from "xlsx";
 
 const MAX_ROWS = 2000;
 
+// 标准模板表头：与平台下载的《海关数据导入模板.xlsx》完全一致，命中后走直读路径。
+export const TEMPLATE_HEADERS = ["进口商名称", "国家或地区", "产品名称", "HS编码", "交易日期", "交易数量"];
+
 const FIELD_ALIASES = {
   importerName: ["importername", "importer", "buyer", "consignee", "customer", "company", "进口商名称", "进口商", "买家", "收货人", "公司名称"],
   country: ["country", "destinationcountry", "importcountry", "market", "国家", "国家或地区", "进口国", "目的国", "市场"],
@@ -147,20 +150,46 @@ export function parseCustomsFile(input = {}) {
   if (!rows) return null;
 
   const headerIndex = findHeaderRow(rows);
-  if (headerIndex < 0) return { fileType, recognizedFields: {}, records: [] };
+  if (headerIndex < 0) return { fileType, recognizedFields: {}, records: [], rowErrors: [], usedTemplate: false };
 
   const headers = rows[headerIndex].map((header) => String(header || "").trim());
+  const normalized = headers.map(normalizeHeader);
   const { columns, recognizedFields } = detectColumns(headers);
+  const usedTemplate = TEMPLATE_HEADERS.every((header) => normalized.includes(normalizeHeader(header)));
   if (!columns.importerName && !columns.productName) {
-    throw Object.assign(new Error("未识别到进口商或产品字段，请检查中英文表头"), { status: 400 });
+    throw Object.assign(new Error("未识别到进口商或产品字段：推荐下载《海关数据导入模板》按模板列填写后导入，或使用中英文标准表头"), { status: 400, data: { usedTemplate: false } });
   }
 
-  const records = rows
+  const dataRows = rows
     .slice(headerIndex + 1)
     .filter((row) => row.some((cellValue) => String(cellValue || "").trim()))
-    .slice(0, MAX_ROWS)
-    .map((row) => normalizeRecord(row, columns))
-    .filter((record) => record.importerName !== "Unknown Importer" || record.productName !== "To be verified");
+    .slice(0, MAX_ROWS);
 
-  return { fileType, recognizedFields, records };
+  const records = [];
+  const rowErrors = [];
+  let skipped = 0;
+  dataRows.forEach((row, index) => {
+    const rowNumber = headerIndex + index + 2;
+    const importer = cell(row, columns, "importerName");
+    if (!importer) {
+      skipped += 1;
+      if (rowErrors.length < 20) rowErrors.push({ row: rowNumber, level: "skipped", message: "进口商名称为空，该行已跳过" });
+      return;
+    }
+    const record = normalizeRecord(row, columns);
+    const dateValue = cell(row, columns, "transactionDate");
+    if (dateValue && !/^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/.test(dateValue) && rowErrors.length < 20) {
+      rowErrors.push({ row: rowNumber, level: "warning", message: `交易日期建议 YYYY-MM-DD 格式（当前：${dateValue}），已按原文保留` });
+    }
+    records.push(record);
+  });
+
+  return {
+    fileType,
+    recognizedFields,
+    records,
+    usedTemplate,
+    rowErrors,
+    skippedRows: skipped
+  };
 }

@@ -94,7 +94,8 @@ router.post("/inbox/messages/:id/translate", requireCapability("inbox_ai"), prof
 router.post("/inbox/messages/:id/analyze", requireCapability("inbox_ai"), professionalController.analyzeInbox);
 router.delete("/inbox/messages/:id", requireCapability("inbox_ai"), professionalController.deleteInbox);
 
-// 海关数据：增长版模块（月配额在服务层）。
+// 海关数据：增长版模块（月配额在服务层）。标准模板下载：固定列直读，无需识别。
+router.get("/customs/template", requireCapability("customs_import"), professionalController.customsTemplate);
 router.get("/customs/imports", requireCapability("customs_import"), professionalController.listCustomsImports);
 router.post("/customs/imports", requireCapability("customs_import"), professionalController.importCustoms);
 router.get("/customs/imports/:id/records", requireCapability("customs_import"), professionalController.listCustomsRecords);
