@@ -5,6 +5,7 @@ import { taskRepository } from "../repositories/taskRepository.js";
 import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./planService.js";
 import { aiClient } from "./aiClient.js";
 import { smtpClient } from "./smtpClient.js";
+import { buildProfessionalWorkbook } from "./excelExporter.js";
 import { id } from "../utils/ids.js";
 
 const stages = ["新线索", "已筛选", "待开发", "已联系", "已回复", "已报价", "已成交"];
@@ -787,17 +788,14 @@ export const professionalService = {
     const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
     return { fileName: `leads-${localDate()}.csv`, csv: "\uFEFF" + csv };
   },
-  exportExcel(auth) {
-    const counts = professionalRepository.counts(auth.id);
+  async exportExcel(auth) {
+    const customers = this.listCustomers(auth);
+    const followups = this.listFollowups(auth);
+    const drafts = this.listDrafts(auth);
+    const buffer = await buildProfessionalWorkbook({ customers, followups, drafts });
     return {
       fileName: `workbook-${localDate()}.xlsx`,
-      mock: true,
-      sheets: [
-        { name: "客户台账", rows: counts.customers, features: ["筛选", "公式模板", "分级着色"] },
-        { name: "跟进计划", rows: counts.followups, features: ["到期高亮", "节奏列"] },
-        { name: "开发信记录", rows: counts.drafts, features: ["状态列"] }
-      ],
-      note: "演示桩：正式版在此生成含筛选与公式模板的多 Sheet xlsx（增长版专属能力）。"
+      buffer
     };
   },
   exportFeishu(auth) {

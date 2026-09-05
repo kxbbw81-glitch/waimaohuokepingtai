@@ -30,9 +30,13 @@ export function Exports({ plan, leads, onError }) {
     setError("");
     try {
       const response = await fetch("/api/exports/excel", { headers: { Authorization: `Bearer ${getToken()}` } });
-      const payload = await response.json();
-      if (!response.ok || payload.code !== 0) throw new Error(payload.message || "Excel 导出失败");
-      setMessage(`专业 Excel 工作簿（${payload.data.sheets.map((sheet) => `${sheet.name} ${sheet.rows} 行`).join("、")}）已生成 —— 演示桩，正式版输出含筛选与公式模板的 xlsx。`);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.message || "Excel 导出失败");
+      }
+      const blob = await response.blob();
+      triggerDownload(blob, `专业客户工作簿-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      setMessage("专业 Excel 工作簿已生成：客户台账、跟进计划、开发信记录 3 个 Sheet，含筛选与公式模板。");
     } catch (err) {
       setError(err.message);
       onError?.(err);

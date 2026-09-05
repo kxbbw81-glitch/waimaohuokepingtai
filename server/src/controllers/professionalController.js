@@ -180,6 +180,12 @@ export const professionalController = {
     res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
     res.send(file.csv);
   },
-  exportExcel(req, res) { ok(res, professionalService.exportExcel(req.auth)); },
+  exportExcel(req, res, next) {
+    professionalService.exportExcel(req.auth).then((file) => {
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+      res.send(file.buffer);
+    }).catch(next);
+  },
   exportFeishu(req, res) { ok(res, professionalService.exportFeishu(req.auth)); }
 };
