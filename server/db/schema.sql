@@ -11,6 +11,24 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL
 );
 
+-- 免密访客体验表：设备指纹绑定 + 额度管理 + 防薅羊毛
+CREATE TABLE IF NOT EXISTS guest_trials (
+  id TEXT PRIMARY KEY,
+  guest_id TEXT UNIQUE NOT NULL,
+  device_hash TEXT UNIQUE NOT NULL,
+  ip_address TEXT NOT NULL DEFAULT '',
+  remaining_quota INTEGER NOT NULL DEFAULT 20,
+  total_quota INTEGER NOT NULL DEFAULT 20,
+  is_blocked INTEGER NOT NULL DEFAULT 0,
+  user_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_guest_trials_guest_id ON guest_trials(guest_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_guest_trials_device_hash ON guest_trials(device_hash);
+CREATE INDEX IF NOT EXISTS idx_guest_trials_ip ON guest_trials(ip_address, created_at);
+
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

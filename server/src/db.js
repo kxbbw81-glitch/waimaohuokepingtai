@@ -66,7 +66,8 @@ export function initDatabase() {
     "ALTER TABLE products ADD COLUMN delivery_days INTEGER",
     "ALTER TABLE products ADD COLUMN certifications TEXT",
     "ALTER TABLE products ADD COLUMN image_url TEXT",
-    "ALTER TABLE products ADD COLUMN remarks TEXT"
+    "ALTER TABLE products ADD COLUMN remarks TEXT",
+    "ALTER TABLE users ADD COLUMN guest_id TEXT"
   ];
   for (const sql of migrations) {
     try {

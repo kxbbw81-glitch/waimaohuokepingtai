@@ -4,7 +4,9 @@ services/taskService.js
 services/aiClient.js
 services/feishuClient.js
 services/skillPackageImporter.js
+services/guestTrialService.js
 controllers/professionalController.js
+controllers/guestTrialController.js
 repositories/leadRepository.js
 repositories/professionalRepository.js
 routes.js

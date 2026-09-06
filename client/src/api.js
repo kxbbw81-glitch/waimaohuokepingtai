@@ -27,6 +27,10 @@ export async function request(path, options = {}) {
       error.code = "UPGRADE_REQUIRED";
       error.upgrade = payload.data || {};
     }
+    if (payload.code === "QUOTA_EXHAUSTED") {
+      error.code = "QUOTA_EXHAUSTED";
+      error.data = payload.data || {};
+    }
     throw error;
   }
   return payload.data;

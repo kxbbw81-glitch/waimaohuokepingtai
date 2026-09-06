@@ -20,7 +20,7 @@ function greetingByHour(hour) {
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
-export function TopBar({ activeView, user, workbench, onAdminEntry, onLogout }) {
+export function TopBar({ activeView, user, workbench, guestId, guestQuota, onAdminEntry, onLogout }) {
   const [now, setNow] = useState(new Date());
   const [country, setCountry] = useState(COUNTRY_HOLIDAYS[0].key);
   const [advice, setAdvice] = useState("");
@@ -72,7 +72,12 @@ export function TopBar({ activeView, user, workbench, onAdminEntry, onLogout }) 
         </div>
 
         <div className="barActions">
-          <span className="liveChip"><i /> 证据优先 · 人工确认发送</span>
+          {guestId && !isAdmin && (
+          <span className="usageChip" style={{ marginLeft: 8 }}>
+            体验编号 <b>{guestId}</b> · 剩余额度 <b>{guestQuota !== null ? guestQuota : "…"} 次</b>
+          </span>
+        )}
+        <span className="liveChip"><i /> 证据优先 · 人工确认发送</span>
           {user && <button className="iconButton" title="退出登录" onClick={onLogout} type="button">⎋</button>}
         </div>
       </header>

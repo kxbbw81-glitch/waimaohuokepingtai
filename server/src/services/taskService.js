@@ -7,6 +7,7 @@ import { id } from "../utils/ids.js";
 import { acquisitionSkillService } from "./acquisitionSkillService.js";
 import { mapLead, mapTask, mapUser } from "./mapper.js";
 import { planQuotas, requiredPlanFor, FEATURES } from "./planService.js";
+import { guestTrialService } from "./guestTrialService.js";
 
 const companies = ["Atlas Industrial Supply", "Nordic Motion Components", "Gulf Process Equipment", "Meridian Hose Trading", "Apex Factory Solutions", "Harborline Engineering", "Kinetic Parts Group", "Union Fluid Systems", "Crescent Technical Imports", "PrimeSource Manufacturing", "BlueGate Distributors", "Omega Maintenance Hub", "Frontier Buyer Services", "Riviera Procurement", "Continental Plant Care", "Summit Machinery Parts", "TrueNorth Workshop", "Metroline Industrial", "Pacific Applied Systems", "Vector MRO"];
 
@@ -112,6 +113,11 @@ export const taskService = {
   createTask(auth, input) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
+
+    // 免密访客体验：创建任务时扣减额度（guest_trials 表）
+    if (user.role === "guest" && user.guest_id) {
+      guestTrialService.deductQuota(user.guest_id);
+    }
     const activeCount = userRepository.countActiveTasks(user.id);
     if (activeCount >= quotas.concurrentTasks) {
       throw upgradeError("task_create", `当前套餐最多同时运行 ${quotas.concurrentTasks} 组任务，已有 ${activeCount} 组进行中。`);

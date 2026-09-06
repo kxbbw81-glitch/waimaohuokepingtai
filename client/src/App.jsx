@@ -22,6 +22,8 @@ import { Exports } from "./pages/Exports.jsx";
 import { Products } from "./pages/Products.jsx";
 import { Knowledge } from "./pages/Knowledge.jsx";
 import { Assistant } from "./pages/Assistant.jsx";
+import { QuotaExhaustedModal } from "./components/QuotaExhaustedModal.jsx";
+import { getDeviceHash } from "./utils/fingerprint.js";
 import { MODULE_PLAN_LABEL, navItems } from "./data/mock.js";
 
 export function App() {
@@ -34,6 +36,9 @@ export function App() {
   const [user, setUser] = useState(null);
   const [upgrade, setUpgrade] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [guestId, setGuestId] = useState("");
+  const [guestQuota, setGuestQuota] = useState(null);
+  const [quotaModal, setQuotaModal] = useState(false);
 
   const leads = task?.leads || [];
   const counts = useMemo(() => ({ leads: leads.length, outreach: leads.filter((lead) => lead.outreachBody).length }), [leads]);
@@ -59,6 +64,11 @@ export function App() {
 
   // 后端 403 UPGRADE_REQUIRED 统一接管 → 升级引导弹窗。
   function handleActionError(error) {
+    if (error?.code === "QUOTA_EXHAUSTED") {
+      setGuestId(error.data?.guest_id || guestId);
+      setQuotaModal(true);
+      return true;
+    }
     if (error?.code === "UPGRADE_REQUIRED") {
       setUpgrade({
         featureLabel: error.upgrade?.feature || "",
@@ -71,13 +81,26 @@ export function App() {
     return false;
   }
 
-  async function loginGuest() {
-    const data = await request("/auth/guest", { method: "POST", body: {} });
-    setToken(data.token);
-    setUser(data.user);
-    setAuthOpen(false);
+  async function initGuestTrial() {
+    const deviceHash = await getDeviceHash();
+    const res = await fetch("/api/guest/init", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_hash: deviceHash })
+    });
+    const payload = await res.json();
+    if (!res.ok || payload.code !== 0) {
+      throw Object.assign(new Error(payload.message || "初始化失败"), { code: payload.code, data: payload.data });
+    }
+    setToken(payload.data.token);
+    setGuestId(payload.data.guest_id);
+    setGuestQuota(payload.data.remaining_quota);
     await loadSession();
     await loadWorkbench();
+  }
+
+  async function loginGuest() {
+    await initGuestTrial();
+    setAuthOpen(false);
   }
 
   async function loginAdmin(values) {
@@ -138,7 +161,23 @@ export function App() {
   }
 
   useEffect(() => {
-    loadSession().then(loadWorkbench).catch(() => setAuthOpen(true));
+    (async () => {
+      // 有 token → 直接恢复（管理员或已初始化的访客）
+      const token = localStorage.getItem("trial_token");
+      if (token) {
+        try {
+          await loadSession();
+          await loadWorkbench();
+          return;
+        } catch { setToken(""); }
+      }
+      // 无 token → 尝试免密访客自动初始化（设备指纹绑定）
+      try {
+        await initGuestTrial();
+      } catch {
+        setAuthOpen(true);
+      }
+    })();
   }, []);
 
   // 路由守卫：直接输入 / 修改 URL hash 也能切换视图（后端仍是硬门禁）。
@@ -157,7 +196,7 @@ export function App() {
     <div className="appShell">
       <Sidebar activeView={activeView} onNavigate={navigate} counts={counts} user={user} onUpgrade={openUpgradeForModule} />
       <main className="mainShell">
-        <TopBar activeView={activeView} user={user} workbench={workbench} onLogout={logout} />
+        <TopBar activeView={activeView} user={user} workbench={workbench} guestId={guestId} guestQuota={guestQuota} onLogout={logout} />
         <div className="workspaceContent">
           {activeView === "dashboard" && <Dashboard session={session} plan={plan} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
           {activeView === "leads" && <Leads leads={leads} plan={plan} onError={handleActionError} />}
@@ -180,6 +219,7 @@ export function App() {
         </div>
       </main>
       <LockDialog upgrade={upgrade} onClose={() => setUpgrade(null)} />
+      {quotaModal && <QuotaExhaustedModal guestId={guestId} onClose={() => setQuotaModal(false)} />}
       {authOpen && <AuthDialog canClose={Boolean(user)} onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} />}
     </div>
   );

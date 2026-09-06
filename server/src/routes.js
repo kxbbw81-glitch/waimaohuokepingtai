@@ -2,6 +2,7 @@ import { Router } from "express";
 import { adminController } from "./controllers/adminController.js";
 import { acquisitionSkillController } from "./controllers/acquisitionSkillController.js";
 import { authController } from "./controllers/authController.js";
+import { guestTrialController } from "./controllers/guestTrialController.js";
 import { planController } from "./controllers/planController.js";
 import { professionalController } from "./controllers/professionalController.js";
 import { taskController } from "./controllers/taskController.js";
@@ -13,6 +14,9 @@ export const router = Router();
 
 // 公开路由：健康检查、三档套餐配置、登录。
 router.get("/health", (req, res) => ok(res, { status: "ok" }));
+// 免密访客体验：初始化 / 扣额度（不需要认证，公开接口）
+router.post("/guest/init", guestTrialController.init);
+router.post("/guest/deduct", guestTrialController.deduct);
 router.get("/plans", planController.list);
 router.post("/auth/guest", authController.guest);
 router.post("/auth/admin/login", authController.adminLogin);
@@ -46,6 +50,9 @@ router.post("/exports/feishu", requireCapability("feishu_export"), professionalC
 // 管理员：后台总览 + 套餐分配（本期升档落点）。
 router.get("/admin/overview", requireAdmin, adminController.overview);
 router.put("/admin/users/:id/plan", requireAdmin, adminController.setPlan);
+router.post("/admin/add-quota", requireAdmin, guestTrialController.addQuota);
+router.post("/admin/block-guest", requireAdmin, guestTrialController.blockGuest);
+router.get("/admin/guest-trials", requireAdmin, guestTrialController.listAll);
 
 // 台账 / 跟进 / 产品 / 项目 / AI 设置：登录即可用，容量与配额在服务层校验。
 router.get("/professional/overview", professionalController.overview);
