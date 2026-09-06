@@ -49,6 +49,10 @@ router.post("/exports/feishu", requireCapability("feishu_export"), professionalC
 // 管理员：后台总览 + 套餐分配（本期升档落点）。
 router.get("/admin/overview", requireAdmin, adminController.overview);
 router.put("/admin/users/:id/plan", requireAdmin, adminController.setPlan);
+router.post("/admin/users/:id/trial-quota", requireAdmin, adminController.addTrialGroups);
+router.get("/admin/finance", requireAdmin, adminController.finance);
+router.post("/admin/finance/receipts", requireAdmin, adminController.recordReceipt);
+router.post("/admin/finance/receipts/:id/void", requireAdmin, adminController.voidReceipt);
 router.post("/admin/add-quota", requireAdmin, guestTrialController.addQuota);
 router.post("/admin/block-guest", requireAdmin, guestTrialController.blockGuest);
 router.get("/admin/guest-trials", requireAdmin, guestTrialController.listAll);

@@ -29,6 +29,34 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_guest_trials_guest_id ON guest_trials(gues
 CREATE UNIQUE INDEX IF NOT EXISTS idx_guest_trials_device_hash ON guest_trials(device_hash);
 CREATE INDEX IF NOT EXISTS idx_guest_trials_ip ON guest_trials(ip_address, created_at);
 
+-- 管理员人工收款台账：金额以分保存，套餐名称与标价保留登记时快照。
+CREATE TABLE IF NOT EXISTS admin_receipts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  plan_key TEXT NOT NULL,
+  plan_name TEXT NOT NULL,
+  list_price_cents INTEGER NOT NULL CHECK(list_price_cents >= 0),
+  amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+  received_date TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'recorded' CHECK(status IN ('recorded', 'void')),
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  voided_by TEXT REFERENCES users(id),
+  voided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_admin_receipts_plan_date ON admin_receipts(plan_key, received_date);
+CREATE INDEX IF NOT EXISTS idx_admin_receipts_user ON admin_receipts(user_id);
+
+CREATE TABLE IF NOT EXISTS trial_quota_adjustments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  admin_id TEXT NOT NULL REFERENCES users(id),
+  groups_added INTEGER NOT NULL CHECK(groups_added > 0),
+  customers_added INTEGER NOT NULL CHECK(customers_added > 0),
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
