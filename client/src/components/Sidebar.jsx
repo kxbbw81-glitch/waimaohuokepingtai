@@ -15,7 +15,7 @@ export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
       <button className="brand" onClick={() => onNavigate("dashboard")} aria-label="回到工作台">
         <span className="brandMark">AI</span>
         <span>
-          <strong>AI 外贸客户开发平台</strong>
+          <strong>少宇AI智能外贸平台</strong>
           <small>LOCAL WORKBENCH · V5</small>
         </span>
       </button>
