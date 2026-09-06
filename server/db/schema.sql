@@ -315,3 +315,19 @@ CREATE INDEX IF NOT EXISTS idx_ai_provider_settings_user_id ON ai_provider_setti
 CREATE INDEX IF NOT EXISTS idx_email_drafts_customer_id ON email_drafts(customer_id);
 CREATE INDEX IF NOT EXISTS idx_inbox_messages_user_received ON inbox_messages(user_id, received_at);
 CREATE INDEX IF NOT EXISTS idx_customs_records_import_id ON customs_records(import_id);
+
+-- 访客额度以客户名额为单位，任务创建成功时占用。
+CREATE TABLE IF NOT EXISTS guest_trials (
+  id TEXT PRIMARY KEY,
+  guest_id TEXT UNIQUE NOT NULL,
+  device_hash TEXT UNIQUE NOT NULL,
+  ip_address TEXT NOT NULL DEFAULT '',
+  remaining_quota INTEGER NOT NULL DEFAULT 20,
+  total_quota INTEGER NOT NULL DEFAULT 20,
+  is_blocked INTEGER NOT NULL DEFAULT 0,
+  user_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_guest_trials_ip ON guest_trials(ip_address, created_at);

@@ -8,6 +8,7 @@ import { acquisitionSkillService } from "./acquisitionSkillService.js";
 import { mapLead, mapTask, mapUser } from "./mapper.js";
 import { planQuotas, requiredPlanFor, FEATURES } from "./planService.js";
 import { guestTrialService } from "./guestTrialService.js";
+import { db } from "../db.js";
 
 const companies = ["Atlas Industrial Supply", "Nordic Motion Components", "Gulf Process Equipment", "Meridian Hose Trading", "Apex Factory Solutions", "Harborline Engineering", "Kinetic Parts Group", "Union Fluid Systems", "Crescent Technical Imports", "PrimeSource Manufacturing", "BlueGate Distributors", "Omega Maintenance Hub", "Frontier Buyer Services", "Riviera Procurement", "Continental Plant Care", "Summit Machinery Parts", "TrueNorth Workshop", "Metroline Industrial", "Pacific Applied Systems", "Vector MRO"];
 
@@ -107,49 +108,57 @@ export const taskService = {
       session,
       tasks: refreshedTasks.map(({ leads, ...task }) => task),
       currentTask,
-      acquisitionSkills: acquisitionSkillService.listForUser(auth)
+      acquisitionSkills: acquisitionSkillService.listForUser(auth),
+      guestTrial: guestTrialService.getQuota(user)
     };
   },
   createTask(auth, input) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
 
-    // 免密访客体验：创建任务时扣减额度（guest_trials 表）
-    if (user.role === "guest" && user.guest_id) {
-      guestTrialService.deductQuota(user.guest_id);
-    }
-    const activeCount = userRepository.countActiveTasks(user.id);
-    if (activeCount >= quotas.concurrentTasks) {
-      throw upgradeError("task_create", `当前套餐最多同时运行 ${quotas.concurrentTasks} 组任务，已有 ${activeCount} 组进行中。`);
-    }
-    const targetCount = Math.min(Math.max(1, Number(input.targetCount) || quotas.maxBatchSize), quotas.maxBatchSize);
+    const targetCount = Math.min(Math.max(1, Number(input.targetCount) || 20), quotas.maxBatchSize);
     const acquisitionSkill = acquisitionSkillService.resolve(input.acquisitionSkillId);
-    const now = new Date().toISOString();
-    const task = taskRepository.create({
-      id: id("task"),
-      userId: user.id,
-      product: input.product,
-      market: input.market,
-      customerType: input.customerType || "进口商 / 分销商",
-      targetCount,
-      researchMode: input.researchMode || "standard",
-      acquisitionSkillId: acquisitionSkill?.id || "",
-      acquisitionSkillName: acquisitionSkill?.name || "WebSearch 买家搜索",
-      excludeConditions: input.excludeConditions || "",
-      website: input.website || "",
-      notes: input.notes || "",
-      status: "queued",
-      stageLabel: "正在排队",
-      statusText: "排队中",
-      verifiedCount: 0,
-      candidateCount: 0,
-      queuePosition: 1,
-      currentCompany: "等待服务器 Agent 领取",
-      requestedLeads: targetCount,
-      createdAt: now,
-      updatedAt: now
-    });
-    if (user.role !== "admin") userRepository.useAllowance(user.id);
+    // 额度校验与任务入库属于同一事务，防止并发超额或失败误扣。
+    db.exec("BEGIN IMMEDIATE");
+    let task;
+    try {
+      guestTrialService.assertQuota(user, targetCount);
+      const activeCount = userRepository.countActiveTasks(user.id);
+      if (activeCount >= quotas.concurrentTasks) {
+        throw upgradeError("task_create", `当前套餐最多同时运行 ${quotas.concurrentTasks} 组任务，已有 ${activeCount} 组进行中。`);
+      }
+      const now = new Date().toISOString();
+      task = taskRepository.create({
+        id: id("task"),
+        userId: user.id,
+        product: input.product,
+        market: input.market,
+        customerType: input.customerType || "进口商 / 分销商",
+        targetCount,
+        researchMode: input.researchMode || "standard",
+        acquisitionSkillId: acquisitionSkill?.id || "",
+        acquisitionSkillName: acquisitionSkill?.name || "WebSearch 买家搜索",
+        excludeConditions: input.excludeConditions || "",
+        website: input.website || "",
+        notes: input.notes || "",
+        status: "queued",
+        stageLabel: "正在排队",
+        statusText: "排队中",
+        verifiedCount: 0,
+        candidateCount: 0,
+        queuePosition: 1,
+        currentCompany: "等待服务器 Agent 领取",
+        requestedLeads: targetCount,
+        createdAt: now,
+        updatedAt: now
+      });
+      if (user.role !== "admin") userRepository.useAllowance(user.id);
+      guestTrialService.syncQuota(user);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
     return this.getTask(auth, task.id);
   },
   getTask(auth, taskId) {

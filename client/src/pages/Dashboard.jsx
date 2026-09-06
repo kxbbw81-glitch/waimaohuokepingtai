@@ -9,7 +9,7 @@ const emptyBoard = {
   holidayWindow: null
 };
 
-export function Dashboard({ session, plan, task, tasks = [], workbench, acquisitionSkills = [], onCreateTask, onCancelTask, onSelectTask, onNavigate, onError }) {
+export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], workbench, acquisitionSkills = [], onCreateTask, onCancelTask, onSelectTask, onNavigate, onError }) {
   const [researchUsage, setResearchUsage] = useState(null);
   const board = workbench || emptyBoard;
   const quotas = plan?.quotas || {};
@@ -109,7 +109,7 @@ export function Dashboard({ session, plan, task, tasks = [], workbench, acquisit
             <span className="panelStatus">单次最多 {maxBatch} 家 · 并发 {quotas.concurrentTasks ?? 1} 组</span>
           </div>
           <div className="panelBody">
-            <TaskComposer plan={plan} acquisitionSkills={acquisitionSkills} onCreateTask={onCreateTask} onError={onError} submitLabel="开始开发 →" />
+            <TaskComposer plan={plan} guestQuota={guestQuota} acquisitionSkills={acquisitionSkills} onCreateTask={onCreateTask} onError={onError} submitLabel="开始开发 →" />
           </div>
         </section>
 

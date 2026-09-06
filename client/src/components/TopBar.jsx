@@ -74,7 +74,7 @@ export function TopBar({ activeView, user, workbench, guestId, guestQuota, onAdm
         <div className="barActions">
           {guestId && !isAdmin && (
           <span className="usageChip" style={{ marginLeft: 8 }}>
-            体验编号 <b>{guestId}</b> · 剩余额度 <b>{guestQuota !== null ? guestQuota : "…"} 次</b>
+            体验编号 <b>{guestId}</b> · 剩余客户名额 <b>{guestQuota !== null ? guestQuota : "…"} 家</b>
           </span>
         )}
         <span className="liveChip"><i /> 证据优先 · 人工确认发送</span>

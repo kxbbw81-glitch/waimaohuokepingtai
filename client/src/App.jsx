@@ -51,6 +51,8 @@ export function App() {
     setUser(data.user);
     setTasks(data.tasks);
     setAcquisitionSkills(data.acquisitionSkills || []);
+    setGuestId(data.guestTrial?.guest_id || "");
+    setGuestQuota(data.guestTrial?.remaining_quota ?? null);
     if (data.currentTask) setTask(data.currentTask);
   }
 
@@ -66,6 +68,7 @@ export function App() {
   function handleActionError(error) {
     if (error?.code === "QUOTA_EXHAUSTED") {
       setGuestId(error.data?.guest_id || guestId);
+      setGuestQuota(error.data?.remaining_quota ?? 0);
       setQuotaModal(true);
       return true;
     }
@@ -118,7 +121,8 @@ export function App() {
       setTask(data.task);
       await loadSession();
     } catch (error) {
-      if (!handleActionError(error)) throw error;
+      handleActionError(error);
+      throw error;
     }
   }
 
@@ -198,9 +202,9 @@ export function App() {
       <main className="mainShell">
         <TopBar activeView={activeView} user={user} workbench={workbench} guestId={guestId} guestQuota={guestQuota} onLogout={logout} />
         <div className="workspaceContent">
-          {activeView === "dashboard" && <Dashboard session={session} plan={plan} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
+          {activeView === "dashboard" && <Dashboard session={session} plan={plan} guestQuota={guestQuota} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
           {activeView === "leads" && <Leads leads={leads} plan={plan} onError={handleActionError} />}
-          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelect={selectTask} onError={handleActionError} />}
+          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} guestQuota={guestQuota} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelect={selectTask} onError={handleActionError} />}
           {activeView === "research" && <Research leads={leads} plan={plan} onError={handleActionError} />}
           {activeView === "outreach" && <Outreach leads={leads} plan={plan} onUpgrade={(feature) => openUpgradeForModule(feature)} onNavigate={navigate} />}
           {activeView === "followups" && <Followups plan={plan} onNavigate={navigate} onError={handleActionError} />}
@@ -219,7 +223,7 @@ export function App() {
         </div>
       </main>
       <LockDialog upgrade={upgrade} onClose={() => setUpgrade(null)} />
-      {quotaModal && <QuotaExhaustedModal guestId={guestId} onClose={() => setQuotaModal(false)} />}
+      {quotaModal && <QuotaExhaustedModal guestId={guestId} remainingQuota={guestQuota} onClose={() => setQuotaModal(false)} />}
       {authOpen && <AuthDialog canClose={Boolean(user)} onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} />}
     </div>
   );

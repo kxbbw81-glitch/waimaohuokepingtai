@@ -7,7 +7,7 @@ function isActiveTask(status) {
 }
 
 // 客户开发页（页面内升级）：页顶用量条 + 完整创建表单 + 全部任务进度。
-export function Tasks({ tasks = [], plan, acquisitionSkills = [], onCreateTask, onCancelTask, onSelect, onError }) {
+export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills = [], onCreateTask, onCancelTask, onSelect, onError }) {
   const quotas = plan?.quotas || {};
   const maxBatch = quotas.maxBatchSize || 20;
   const activeCount = tasks.filter(isActiveTask).length;
@@ -24,7 +24,7 @@ export function Tasks({ tasks = [], plan, acquisitionSkills = [], onCreateTask, 
         <span className="usageChip">单次批量上限 <b>{maxBatch} 家</b></span>
         <span className="usageChip">分组推进 <b>20 家/组 · 最多 {Math.max(1, Math.ceil(maxBatch / 20))} 组</b></span>
         <span className="usageChip">获客 Skill <b>{skillCount} / 6 套</b></span>
-        <span className="usageChip">本月开发量 <b>不限</b></span>
+        <span className="usageChip">{guestQuota !== null ? <>体验剩余 <b>{guestQuota} 家</b></> : <>本月开发量 <b>不限</b></>}</span>
       </div>
 
       <section className="modulePanel" style={{ marginTop: 14 }}>
@@ -33,7 +33,7 @@ export function Tasks({ tasks = [], plan, acquisitionSkills = [], onCreateTask, 
           <span className="panelStatus">并发上限 {quotas.concurrentTasks ?? 1} 组 · 单次最多 {maxBatch} 家</span>
         </div>
         <div className="panelBody">
-          <TaskComposer plan={plan} acquisitionSkills={acquisitionSkills} onCreateTask={onCreateTask} onError={onError} />
+          <TaskComposer plan={plan} guestQuota={guestQuota} acquisitionSkills={acquisitionSkills} onCreateTask={onCreateTask} onError={onError} />
         </div>
       </section>
 

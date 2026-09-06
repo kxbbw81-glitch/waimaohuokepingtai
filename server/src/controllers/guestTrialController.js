@@ -36,16 +36,6 @@ export const guestTrialController = {
     } catch (err) { next(err); }
   },
 
-  // POST /api/guest/deduct — 扣减额度（每次创建任务时调用）
-  deduct(req, res, next) {
-    try {
-      const { guest_id } = req.body;
-      if (!guest_id) return res.status(400).json({ code: 400, message: "guest_id 缺失", data: null });
-      const result = guestTrialService.deductQuota(guest_id);
-      ok(res, result);
-    } catch (err) { next(err); }
-  },
-
   // POST /api/admin/add-quota — 管理员加量
   addQuota(req, res, next) {
     try {

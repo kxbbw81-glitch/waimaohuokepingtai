@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = path.resolve(__dirname, "../db/app.sqlite");
+const dbPath = process.env.DATABASE_PATH || path.resolve(__dirname, "../db/app.sqlite");
 const schemaPath = path.resolve(__dirname, "../db/schema.sql");
 const projectRoot = path.resolve(__dirname, "../..");
 const acquisitionSkillsDir = process.env.ACQUISITION_SKILLS_DIR

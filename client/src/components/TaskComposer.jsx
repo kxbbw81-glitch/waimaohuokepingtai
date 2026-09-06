@@ -14,7 +14,7 @@ export const MARKET_OPTIONS = [
 
 // 创建开发任务表单：工作台（快捷）与「客户开发」页共用同一组件。
 // 批量/并发上限由套餐决定（服务端 planQuotas 强制，前端只做提示与钳制）。
-export function TaskComposer({ plan, acquisitionSkills = [], onCreateTask, onError, submitLabel = "开始开发 →" }) {
+export function TaskComposer({ plan, guestQuota = null, acquisitionSkills = [], onCreateTask, onError, submitLabel = "开始开发 →" }) {
   const maxBatch = plan?.quotas?.maxBatchSize || 20;
   const [form, setForm] = useState({
     product: "",
@@ -81,7 +81,9 @@ export function TaskComposer({ plan, acquisitionSkills = [], onCreateTask, onErr
       <label><span>公司官网（选填）</span><input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://your-company.com" /></label>
       <label><span>排除条件和补充要求</span><textarea value={form.excludeConditions} onChange={(e) => setForm({ ...form, excludeConditions: e.target.value })} placeholder="排除零售商、排除无官网公司、优先找进口商等" /></label>
       <label><span>企业资料补充（选填）</span><textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="主营产品、应用领域、认证标准、可验证供应优势" /></label>
-      <p className="browserNote">平台不限制客户开发总量；实际运行受客户自行配置的 AI 模型、搜索服务额度及服务商限速影响。开发信发送前必须人工确认。</p>
+      <p className="browserNote">{guestQuota !== null
+        ? `体验剩余 ${guestQuota} 家客户名额，单次默认开发 20 家；任务创建成功即占用目标数量的名额，取消不返还。开发信发送前必须人工确认。`
+        : "平台不限制客户开发总量；实际运行受客户自行配置的 AI 模型、搜索服务额度及服务商限速影响。开发信发送前必须人工确认。"}</p>
       {error && <p className="formError">{error}</p>}
       <div className="formActions">
         <button className="primaryButton" type="submit">{submitLabel}</button>

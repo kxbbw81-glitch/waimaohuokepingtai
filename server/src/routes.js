@@ -14,9 +14,8 @@ export const router = Router();
 
 // 公开路由：健康检查、三档套餐配置、登录。
 router.get("/health", (req, res) => ok(res, { status: "ok" }));
-// 免密访客体验：初始化 / 扣额度（不需要认证，公开接口）
+// 免密访客体验；额度只能随已认证的任务创建在服务端占用。
 router.post("/guest/init", guestTrialController.init);
-router.post("/guest/deduct", guestTrialController.deduct);
 router.get("/plans", planController.list);
 router.post("/auth/guest", authController.guest);
 router.post("/auth/admin/login", authController.adminLogin);

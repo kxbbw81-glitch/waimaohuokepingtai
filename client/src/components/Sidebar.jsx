@@ -30,6 +30,8 @@ export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
               return (
                 <button
                   key={item.key}
+                  aria-label={item.label}
+                  title={item.label}
                   className={`navItem ${activeView === item.key ? "isActive" : ""} ${isLocked ? "isLocked" : ""}`}
                   onClick={() => (isLocked ? onUpgrade({ feature: item.module, source: "nav" }) : onNavigate(item.key))}
                   type="button"

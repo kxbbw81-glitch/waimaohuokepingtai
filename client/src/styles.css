@@ -30,11 +30,12 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; background: var(--canvas); scroll-behavior: smooth; }
+html { min-width: 320px; height: 100%; overflow: hidden; background: var(--canvas); scroll-behavior: smooth; }
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  height: 100%;
+  overflow: hidden;
   color: var(--ink);
   background:
     linear-gradient(rgba(15, 118, 110, 0.045) 1px, transparent 1px),
@@ -49,15 +50,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   outline-offset: 2px;
 }
 
-.appShell { display: grid; grid-template-columns: 254px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; height: 100vh; color: #eafff9; background: #10241e; border-right: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 8px 0 28px rgba(16, 36, 30, 0.12); }
+#root { height: 100%; }
+/* 固定应用外框；菜单与主内容各自滚动，长菜单不能撑出整页空白。 */
+.appShell { display: grid; grid-template-columns: 254px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
+.sidebar { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; color: #eafff9; background: #10241e; border-right: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 8px 0 28px rgba(16, 36, 30, 0.12); }
+.sidebar > .brand, .sidebar > .sidebarFoot, .sidebar > .planCard { flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: 13px; min-height: 92px; padding: 20px 22px; color: #f5fffc; background: #10241e; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: left; }
 .brandMark { display: grid; width: 42px; height: 42px; place-items: center; color: white; background: #0f8a78; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; font-family: Consolas, monospace; font-size: 15px; font-weight: 900; box-shadow: 6px 6px 0 rgba(15, 138, 120, 0.18); }
 .brand strong, .brand small { display: block; }
 .brand strong { font-size: 15px; }
 .brand small { margin-top: 5px; color: #78d7ca; font-family: Consolas, monospace; font-size: 9px; letter-spacing: 0.12em; }
-.primaryNav { display: grid; gap: 2px; padding: 14px 12px; }
-.navItem { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 0 12px; color: #bdd8d0; background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 4px; font-size: 13px; font-weight: 700; text-align: left; transition: 150ms ease; }
+.primaryNav { display: grid; flex: 1; min-height: 0; align-content: start; gap: 2px; padding: 14px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #53796b #10241e; }
+.navItem { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 0 12px; color: #bdd8d0; background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 4px; font-size: 13px; font-weight: 700; text-align: left; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
 .navItem:hover, .navItem.isActive { color: #ffffff; background: rgba(15, 138, 120, 0.18); }
 .navItem.isActive { border-left-color: var(--cyan-500); }
 .navCode { color: #78d7ca; font-family: Consolas, monospace; font-size: 9px; letter-spacing: 0.06em; }
@@ -71,7 +75,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .profileLink small, .sidebarFoot p { color: #9fc8be; font-size: 10px; }
 .sidebarFoot p { display: flex; gap: 7px; margin: 14px 10px 0; line-height: 1.6; }
 
-.mainShell { min-width: 0; overflow-y: auto; height: 100vh; scroll-behavior: smooth; }
+.mainShell { min-width: 0; min-height: 0; overflow-y: auto; height: 100%; overscroll-behavior: contain; scroll-behavior: smooth; }
 .guestStrip { position: sticky; top: 0; z-index: 16; display: flex; align-items: center; gap: 18px; min-height: 34px; padding: 7px clamp(22px, 3vw, 44px); color: #51645e; background: #eef8f5; border-bottom: 1px solid #d8e0db; font-size: 10px; }
 .guestStrip strong { color: var(--accent-strong); font-family: Consolas, monospace; letter-spacing: 0.08em; }
 .guestStrip b { color: var(--ink); font-family: Consolas, monospace; }
@@ -399,6 +403,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
   .appShell { grid-template-columns: 86px minmax(0, 1fr); }
   .brand { justify-content: center; padding: 18px 10px; }
   .brand > span:last-child, .navItem > span:not(.navCode), .navItem b, .navItem svg, .profileLink > span:nth-child(2), .profileLink svg:last-child, .sidebarFoot p, .liveChip { display: none; }
+  .sidebar > .planCard, .primaryNav .navGroupLabel { display: none; }
+  .primaryNav .navItem > .navIcon { display: block; }
   .navItem { grid-template-columns: 1fr; place-items: center; padding: 0; border-left: 0; border-bottom: 3px solid transparent; }
   .navItem.isActive { border-bottom-color: var(--cyan-500); }
   .leadRow { grid-template-columns: 1fr; }
@@ -406,14 +412,21 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
 }
 
 @media (max-width: 760px) {
-  body { padding-bottom: 74px; }
+  body { padding-bottom: 0; }
   input, textarea, select, button { font-size: 16px; }
   .appShell { display: block; }
+  .mainShell { height: calc(100% - 68px - env(safe-area-inset-bottom)); }
   .sidebar { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: 50; display: block; width: 100%; height: 68px; border-top: 1px solid var(--line); border-right: 0; }
   .brand, .sidebarFoot { display: none; }
-  .primaryNav { display: flex; width: 100%; gap: 0; padding: 6px 8px; }
-  .navItem { flex: 1 1 0; min-width: 0; min-height: 55px; font-size: 11px; }
-  .workspaceBar { top: 52px; min-height: 118px; align-items: flex-start; padding: 14px 16px; }
+  .sidebar { height: calc(68px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+  .primaryNav { display: flex; width: 100%; height: 68px; gap: 0; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; }
+  .primaryNav > div { display: contents; }
+  .navItem { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 0 0 76px; min-width: 76px; min-height: 55px; font-size: 11px; }
+  .navItem > span:nth-child(2) { display: block; }
+  .workspaceBar { top: 0; min-height: 118px; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 16px; }
+  .workspaceBar .barActions { margin-left: 0; flex-wrap: wrap; }
+  .workspaceBar .barActions .usageChip { flex-wrap: wrap; }
+  .workspaceBar .barActions .usageChip b { white-space: nowrap; }
   .guestStrip { flex-wrap: wrap; gap: 5px 13px; min-height: 52px; padding: 8px 16px; }
   .guestStrip strong { width: 100%; }
   .quotaButton { min-width: 0; width: min(48vw, 230px); }
