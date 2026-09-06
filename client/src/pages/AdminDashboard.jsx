@@ -13,6 +13,8 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
   const [message, setMessage] = useState("");
   const [skillZipMessage, setSkillZipMessage] = useState("");
   const [skillZipError, setSkillZipError] = useState("");
+  const [userPage, setUserPage] = useState(0);
+  const USERS_PER_PAGE = 10;
 
   async function importSkillZip(file) {
     setSkillZipMessage(""); setSkillZipError("");
@@ -67,6 +69,9 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
   }
 
   const planCounts = data.stats.planCounts || {};
+  const totalUserPages = Math.max(1, Math.ceil(data.users.length / USERS_PER_PAGE));
+  const safeUserPage = Math.min(userPage, totalUserPages - 1);
+  const pageUsers = data.users.slice(safeUserPage * USERS_PER_PAGE, (safeUserPage + 1) * USERS_PER_PAGE);
 
   return (
     <section className="adminView">
@@ -148,9 +153,9 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
       <section className="adminGrid">
         <div className="adminPanel">
           <div className="adminPanelHead"><h3>用户与套餐</h3><span>{data.users.length} 条</span></div>
-          <div className="adminTable">
-            <div className="adminTableRow isHead"><span>角色</span><span>体验编号</span><span>套餐</span><span>创建时间</span></div>
-            {data.users.map((user) => (
+          <div className="adminTable" style={{ maxHeight: 480, overflowY: "auto" }}>
+            <div className="adminTableRow isHead" style={{ position: "sticky", top: 0, zIndex: 2, background: "#fff" }}><span>角色</span><span>体验编号</span><span>套餐</span><span>创建时间</span></div>
+            {pageUsers.map((user) => (
               <div className="adminTableRow" key={user.id}>
                 <span className={`roleBadge role-${user.role}`}>{user.role === "admin" ? "管理员" : "用户"}</span>
                 <span>{user.experienceCode}</span>
@@ -164,6 +169,15 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
                 <span>{new Date(user.createdAt).toLocaleString("zh-CN")}</span>
               </div>
             ))}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderTop: "1px solid var(--line)" }}>
+            <span style={{ color: "var(--muted)", fontSize: 11.5 }}>
+              第 {userPage + 1} / {totalUserPages} 页 · 共 {data.users.length} 条
+            </span>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button className="miniBtn" disabled={userPage === 0} onClick={() => setUserPage(userPage - 1)} type="button">← 上一页</button>
+              <button className="miniBtn" disabled={userPage >= totalUserPages - 1} onClick={() => setUserPage(userPage + 1)} type="button">下一页 →</button>
+            </div>
           </div>
         </div>
 
