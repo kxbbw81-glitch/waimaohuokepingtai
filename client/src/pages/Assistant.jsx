@@ -214,8 +214,9 @@ export function Assistant({ plan, onError, onNavigate }) {
                 <div className="exportCard">
                   <strong>联系客服</strong>
                   <small>工作日 9:00–18:00；咨询时请发：你的产品、主要市场、常见客户问题，以及希望助手解决的具体场景。</small>
-                  <span className="usageChip">微信：AI-trade-assistant（占位）</span>
-                  <span className="usageChip">邮箱：assistant@your-company.com（占位）</span>
+                  <span className="usageChip">微信：<b>dream938382</b></span>
+                  <span className="usageChip">邮箱：<b>kxbbw@foxmail.com</b></span>
+                  <span className="usageChip">电话：<b>+86 130-1875-6615</b></span>
                 </div>
                 <div className="exportCard">
                   <strong>下单购买</strong>

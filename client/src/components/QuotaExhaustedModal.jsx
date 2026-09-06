@@ -1,4 +1,4 @@
-import { X, Copy, MessageCircle } from "lucide-react";
+import { X, Copy, MessageCircle, Mail } from "lucide-react";
 import { useState } from "react";
 
 // 额度耗尽弹窗：高亮体验编号 + 复制 + 联系管理员
@@ -28,13 +28,19 @@ export function QuotaExhaustedModal({ guestId, onClose }) {
           </div>
         </div>
         <p className="quotaModalTip">请把体验编号提供给管理员，管理员可人工授权再体验一次。</p>
+        <div className="quotaModalContact">
+          <div className="quotaModalContactRow"><MessageCircle size={13} /> 微信 <b className="mono">dream938382</b>
+            <button className="quotaModalCopyBtn" onClick={() => { navigator.clipboard?.writeText("dream938382"); }} type="button"><Copy size={11} /> 复制</button>
+          </div>
+          <div className="quotaModalContactRow"><Mail size={13} /> 邮箱 <b>kxbbw@foxmail.com</b></div>
+        </div>
         <div className="quotaModalActions">
           <button
             className="quotaModalBtnWechat"
-            onClick={() => window.open("https://work.weixin.qq.com/", "_blank")}
+            onClick={() => { navigator.clipboard?.writeText("dream938382"); setCopied("wx"); }}
             type="button"
           >
-            <MessageCircle size={14} /> 联系管理员（微信）
+            <MessageCircle size={14} /> {copied === "wx" ? "微信已复制" : "复制管理员微信"}
           </button>
           <button className="quotaModalBtnOk" onClick={onClose} type="button">我知道了</button>
         </div>
