@@ -26,8 +26,15 @@ app.use("/api", router);
 
 if (clientDistDir) {
   const resolvedClientDist = path.resolve(__dirname, clientDistDir);
-  app.use(express.static(resolvedClientDist));
+  // index.html 不缓存：每次发版浏览器立即拿到新入口；带 hash 的 assets 长缓存。
+  app.use(express.static(resolvedClientDist, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
+      else if (/[/\\]assets[/\\]/.test(filePath)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    }
+  }));
   app.get("*", (req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(resolvedClientDist, "index.html"));
   });
 }

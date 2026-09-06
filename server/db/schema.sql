@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS leads (
   id TEXT PRIMARY KEY,
   task_id TEXT NOT NULL,
   company TEXT NOT NULL,
+  customer_code TEXT UNIQUE,
   country TEXT NOT NULL,
   city TEXT NOT NULL,
   website TEXT NOT NULL,
@@ -84,6 +85,17 @@ CREATE TABLE IF NOT EXISTS feature_usage (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_feature_usage_user_feature ON feature_usage(user_id, feature, created_at);
+
+CREATE TABLE IF NOT EXISTS customer_logs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_customer_logs_customer ON customer_logs(customer_id, created_at);
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
@@ -118,6 +130,10 @@ CREATE TABLE IF NOT EXISTS customer_accounts (
   user_id TEXT NOT NULL,
   project_id TEXT,
   company TEXT NOT NULL,
+  customer_code TEXT UNIQUE,
+  contact_name TEXT,
+  contact_phone TEXT,
+  notes TEXT,
   country TEXT NOT NULL,
   website TEXT,
   contact_email TEXT,

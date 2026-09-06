@@ -58,6 +58,10 @@ router.post("/projects", professionalController.createProject);
 router.put("/projects/:id", professionalController.updateProject);
 router.delete("/projects/:id", professionalController.deleteProject);
 
+router.get("/leads/code/:code", professionalController.lookupLeadByCode);
+router.get("/customer-ledger/:id/logs", professionalController.listCustomerLogs);
+router.post("/customer-ledger/:id/logs", professionalController.addCustomerLog);
+router.delete("/customer-ledger/logs/:logId", professionalController.deleteCustomerLog);
 router.get("/customer-ledger", professionalController.listCustomers);
 router.post("/customer-ledger", professionalController.createCustomer);
 router.put("/customer-ledger/:id", professionalController.updateCustomer);

@@ -84,10 +84,28 @@ export const professionalRepository = {
   },
   createCustomer(customer) {
     db.prepare(`
-      INSERT INTO customer_accounts (id, user_id, project_id, company, country, website, contact_email, grade, stage, fit_score, confidence_score, evidence_json, risk_flags_json, next_action, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(customer.id, customer.userId, customer.projectId, customer.company, customer.country, customer.website, customer.contactEmail, customer.grade, customer.stage, customer.fitScore, customer.confidenceScore, JSON.stringify(customer.evidence), JSON.stringify(customer.riskFlags), customer.nextAction, customer.createdAt, customer.updatedAt);
+      INSERT INTO customer_accounts (id, user_id, project_id, company, customer_code, contact_name, contact_phone, notes, country, website, contact_email, grade, stage, fit_score, confidence_score, evidence_json, risk_flags_json, next_action, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(customer.id, customer.userId, customer.projectId, customer.company, customer.customerCode || null, customer.contactName || null, customer.contactPhone || null, customer.notes || null, customer.country, customer.website, customer.contactEmail, customer.grade, customer.stage, customer.fitScore, customer.confidenceScore, JSON.stringify(customer.evidence), JSON.stringify(customer.riskFlags), customer.nextAction, customer.createdAt, customer.updatedAt);
     return this.findCustomer(customer.id, customer.userId);
+  },
+  findCustomerByCode(code) {
+    return db.prepare("SELECT * FROM customer_accounts WHERE customer_code = ?").get(String(code || "").trim().toUpperCase());
+  },
+  codeExists(code) {
+    return Boolean(db.prepare("SELECT 1 FROM customer_accounts WHERE customer_code = ?").get(code)) ||
+      Boolean(db.prepare("SELECT 1 FROM leads WHERE customer_code = ?").get(code));
+  },
+  listCustomerLogs(userId, customerId) {
+    return db.prepare("SELECT * FROM customer_logs WHERE user_id = ? AND customer_id = ? ORDER BY created_at DESC").all(userId, customerId);
+  },
+  createCustomerLog(item) {
+    db.prepare("INSERT INTO customer_logs (id, user_id, customer_id, content, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(item.id, item.userId, item.customerId, item.content, item.createdAt);
+    return db.prepare("SELECT * FROM customer_logs WHERE id = ?").get(item.id);
+  },
+  deleteCustomerLog(id, userId) {
+    return db.prepare("DELETE FROM customer_logs WHERE id = ? AND user_id = ?").run(id, userId);
   },
   updateCustomer(id, userId, patch) {
     db.prepare(`

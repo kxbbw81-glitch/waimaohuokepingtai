@@ -51,6 +51,7 @@ export function mapLead(row) {
     id: row.id,
     taskId: row.task_id,
     company: row.company,
+    customerCode: row.customer_code || "",
     country: row.country,
     city: row.city,
     website: row.website,

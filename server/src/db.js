@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,7 +53,12 @@ export function initDatabase() {
     "ALTER TABLE ai_provider_settings ADD COLUMN feishu_last_sync_at TEXT",
     "ALTER TABLE mailboxes ADD COLUMN smtp_user TEXT",
     "ALTER TABLE mailboxes ADD COLUMN smtp_pass TEXT",
-    "ALTER TABLE mailboxes ADD COLUMN smtp_secure INTEGER NOT NULL DEFAULT 0"
+    "ALTER TABLE mailboxes ADD COLUMN smtp_secure INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE leads ADD COLUMN customer_code TEXT",
+    "ALTER TABLE customer_accounts ADD COLUMN customer_code TEXT",
+    "ALTER TABLE customer_accounts ADD COLUMN contact_name TEXT",
+    "ALTER TABLE customer_accounts ADD COLUMN contact_phone TEXT",
+    "ALTER TABLE customer_accounts ADD COLUMN notes TEXT"
   ];
   for (const sql of migrations) {
     try {
@@ -62,8 +68,41 @@ export function initDatabase() {
     }
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_tasks_acquisition_skill_id ON tasks(acquisition_skill_id)");
+  backfillCustomerCodes();
   ensureDefaultSkillFolders();
   syncAcquisitionSkillsFromFolder();
+}
+
+// 为历史线索/台账客户补发唯一编码（CUS-XXXXXX），新数据在创建时即生成。
+function backfillCustomerCodes() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const used = new Set(
+    db.prepare("SELECT customer_code AS code FROM leads WHERE customer_code IS NOT NULL UNION SELECT customer_code AS code FROM customer_accounts WHERE customer_code IS NOT NULL")
+      .all().map((row) => row.code)
+  );
+  const newCode = () => {
+    let code;
+    do {
+      code = "CUS-" + Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
+    } while (used.has(code));
+    used.add(code);
+    return code;
+  };
+  const updateLead = db.prepare("UPDATE leads SET customer_code = ? WHERE id = ? AND customer_code IS NULL");
+  for (const row of db.prepare("SELECT id FROM leads WHERE customer_code IS NULL").all()) {
+    updateLead.run(newCode(), row.id);
+  }
+  // 台账客户与线索同名 → 认领线索的编码（保持线索→台账可追溯），否则发新码。
+  const leadCodeByCompany = new Map(
+    db.prepare("SELECT company, customer_code AS code FROM leads WHERE customer_code IS NOT NULL")
+      .all().map((row) => [String(row.company).trim().toLowerCase(), row.code])
+  );
+  const updateAccount = db.prepare("UPDATE customer_accounts SET customer_code = ? WHERE id = ? AND customer_code IS NULL");
+  for (const row of db.prepare("SELECT id, company FROM customer_accounts WHERE customer_code IS NULL").all()) {
+    const adopted = leadCodeByCompany.get(String(row.company).trim().toLowerCase());
+    updateAccount.run(adopted || newCode(), row.id);
+    if (adopted) used.add(adopted);
+  }
 }
 
 function ensureDefaultSkillFolders() {

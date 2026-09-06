@@ -1,5 +1,6 @@
 import { professionalRepository } from "../repositories/professionalRepository.js";
 import { userRepository } from "../repositories/userRepository.js";
+import { randomInt } from "node:crypto";
 import { leadRepository } from "../repositories/leadRepository.js";
 import { taskRepository } from "../repositories/taskRepository.js";
 import { hasFeature, requiredPlanFor, planQuotas, planView, FEATURES } from "./planService.js";
@@ -102,6 +103,10 @@ function mapCustomer(row) {
     userId: row.user_id,
     projectId: row.project_id,
     company: row.company,
+    customerCode: row.customer_code || "",
+    contactName: row.contact_name || "",
+    contactPhone: row.contact_phone || "",
+    notes: row.notes || "",
     country: row.country,
     website: row.website,
     contactEmail: row.contact_email,
@@ -530,6 +535,37 @@ export const professionalService = {
   createCustomer(auth, input) {
     const user = userRepository.findById(auth.id);
     const quotas = planQuotas(user);
+    let customerCode = String(input.customerCode || "").trim().toUpperCase();
+    if (customerCode && !professionalRepository.codeExists(customerCode)) customerCode = "";
+    let leadSource = null;
+    if (customerCode) leadSource = leadRepository.findByCode(customerCode);
+    const companyName = String(input.company || "").trim() || (leadSource ? leadSource.company : "");
+    if (!companyName) {
+      throw Object.assign(new Error("请填写公司名称，或输入线索客户编码（CUS-XXXXXX）自动带入"), { status: 400 });
+    }
+    if (!customerCode) {
+      customerCode = "CUS-" + randomBytesCode();
+      while (professionalRepository.codeExists(customerCode)) customerCode = "CUS-" + randomBytesCode();
+    }
+    // 编码带入：未填字段由线索记录自动补齐（公司/国家/官网/邮箱/评分）
+    const effective = {
+      ...input,
+      company: companyName,
+      country: input.country || (leadSource ? leadSource.country : ""),
+      website: input.website || (leadSource ? leadSource.website : ""),
+      contactEmail: input.contactEmail || "",
+      grade: input.grade || (leadSource ? (leadSource.fit_score >= 85 ? "A" : leadSource.fit_score >= 75 ? "B" : "C") : ""),
+      fitScore: input.fitScore ?? (leadSource ? leadSource.fit_score : undefined),
+      confidenceScore: input.confidenceScore ?? (leadSource ? leadSource.confidence_score : undefined)
+    };
+    if (companyName) {
+      const duplicate = professionalRepository
+        .listCustomers(auth.id)
+        .find((row) => String(row.company || "").trim().toLowerCase() === companyName.toLowerCase());
+      if (duplicate) {
+        throw Object.assign(new Error(`「${companyName}」已在客户台账中（${duplicate.stage}），如需更新请直接编辑该客户`), { status: 409 });
+      }
+    }
     if (quotas.customerLedgerLimit !== null) {
       const count = professionalRepository.counts(auth.id).customers;
       if (count >= quotas.customerLedgerLimit) {
@@ -537,7 +573,64 @@ export const professionalService = {
       }
     }
     const createdAt = now();
-    return mapCustomer(professionalRepository.createCustomer({ id: input.id || id("acct"), userId: auth.id, ...fillCustomer(input), createdAt, updatedAt: createdAt }));
+    return mapCustomer(professionalRepository.createCustomer({
+      id: input.id || id("acct"),
+      userId: auth.id,
+      customerCode,
+      contactName: String(input.contactName || "").trim(),
+      contactPhone: String(input.contactPhone || "").trim(),
+      notes: String(input.notes || "").trim(),
+      ...fillCustomer(effective, null),
+      createdAt,
+      updatedAt: createdAt
+    }));
+  },
+
+  lookupLeadByCode(auth, code) {
+    const normalized = String(code || "").trim().toUpperCase();
+    if (!normalized) throw Object.assign(new Error("请输入客户编码"), { status: 400 });
+    const inLedger = professionalRepository.findCustomerByCode(normalized);
+    if (inLedger) {
+      return { found: false, alreadyInLedger: true, customer: mapCustomer(inLedger) };
+    }
+    const lead = leadRepository.findByCode(normalized);
+    if (!lead) throw Object.assign(new Error("未找到该编码对应的线索客户"), { status: 404 });
+    return {
+      found: true,
+      alreadyInLedger: false,
+      lead: {
+        customerCode: lead.customer_code,
+        company: lead.company,
+        country: lead.country,
+        city: lead.city,
+        website: lead.website,
+        products: lead.products,
+        grade: lead.fit_score >= 85 ? "A" : lead.fit_score >= 75 ? "B" : "C",
+        fitScore: lead.fit_score,
+        confidenceScore: lead.confidence_score
+      }
+    };
+  },
+
+  listCustomerLogs(auth, customerId) {
+    assertFound(professionalRepository.findCustomer(customerId, auth.id), "客户不存在");
+    return professionalRepository.listCustomerLogs(auth.id, customerId).map((row) => ({
+      id: row.id,
+      customerId: row.customer_id,
+      content: row.content,
+      createdAt: row.created_at
+    }));
+  },
+  addCustomerLog(auth, customerId, input) {
+    assertFound(professionalRepository.findCustomer(customerId, auth.id), "客户不存在");
+    const content = String(input.content || "").trim();
+    if (!content) throw Object.assign(new Error("请填写沟通内容"), { status: 400 });
+    const createdAt = now();
+    return professionalRepository.createCustomerLog({ id: id("clog"), userId: auth.id, customerId, content, createdAt });
+  },
+  deleteCustomerLog(auth, logId) {
+    professionalRepository.deleteCustomerLog(logId, auth.id);
+    return { deleted: true };
   },
   updateCustomer(auth, customerId, input) {
     const existing = mapCustomer(assertFound(professionalRepository.findCustomer(customerId, auth.id)));
@@ -883,6 +976,11 @@ export const professionalService = {
     return { ...result, syncedAt };
   }
 };
+
+function randomBytesCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
+}
 
 function hashString(value) {
   let hash = 0;

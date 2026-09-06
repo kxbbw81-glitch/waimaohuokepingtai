@@ -21,8 +21,12 @@ const projectSchema = z.object({
 
 const customerSchema = z.object({
   projectId: z.string().optional().nullable(),
-  company: z.string().min(2).max(220),
-  country: z.string().min(2).max(120),
+  customerCode: z.string().max(40).optional().or(z.literal("")),
+  contactName: z.string().max(120).optional(),
+  contactPhone: z.string().max(60).optional(),
+  notes: z.string().max(4000).optional(),
+  company: z.string().max(220).optional().or(z.literal("")),
+  country: z.string().max(120).optional().or(z.literal("")),
   website: z.string().url().optional().or(z.literal("")),
   contactEmail: z.string().email().optional().or(z.literal("")),
   grade: z.enum(["A", "B", "C"]).optional(),
@@ -57,7 +61,7 @@ const mailboxSchema = z.object({
 });
 
 const aiSettingsSchema = z.object({
-  provider: z.enum(["codex", "openai", "deepseek", "tongyi", "ollama", "compatible"]),
+  provider: z.enum(["codex", "openai", "deepseek", "moonshot", "zhipu", "ernie", "spark", "hunyuan", "minimax", "tongyi", "ollama", "compatible"]),
   baseUrl: z.string().url().optional().or(z.literal("")),
   model: z.string().min(2).max(120),
   apiKey: z.string().max(500).optional().or(z.literal("")),
@@ -79,6 +83,10 @@ const draftSchema = z.object({
 
 const sendSchema = z.object({
   mailboxId: z.string()
+});
+
+const logSchema = z.object({
+  content: z.string().min(1, "请填写沟通内容").max(4000)
 });
 
 const inboxSchema = z.object({
@@ -170,6 +178,19 @@ export const professionalController = {
   importCustoms(req, res) { ok(res, professionalService.importCustoms(req.auth, customsImportSchema.parse(req.body))); },
   listCustomsRecords(req, res) { ok(res, { records: professionalService.listCustomsRecords(req.auth, req.params.id) }); },
   deleteCustomsImport(req, res) { ok(res, professionalService.deleteCustomsImport(req.auth, req.params.id)); },
+
+  lookupLeadByCode(req, res) {
+    ok(res, professionalService.lookupLeadByCode(req.auth, req.params.code));
+  },
+  listCustomerLogs(req, res) {
+    ok(res, { logs: professionalService.listCustomerLogs(req.auth, req.params.id) });
+  },
+  addCustomerLog(req, res) {
+    ok(res, { log: professionalService.addCustomerLog(req.auth, req.params.id, logSchema.parse(req.body)) });
+  },
+  deleteCustomerLog(req, res) {
+    ok(res, professionalService.deleteCustomerLog(req.auth, req.params.logId));
+  },
 
   researchUsage(req, res) { ok(res, professionalService.researchUsage(req.auth)); },
   runLiteResearch(req, res, next) {

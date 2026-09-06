@@ -673,3 +673,66 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
   .lcHead { grid-template-columns: auto minmax(0, 1fr); }
   .lcScores { grid-column: 1 / -1; justify-content: flex-start; }
 }
+.researchBtn.secondaryLike { background: #fff; color: var(--accent-strong); border: 1.5px solid var(--accent); box-shadow: none; }
+.researchBtn.secondaryLike:hover { background: var(--accent-soft); }
+.researchBtn.secondaryLike:disabled { background: var(--accent-soft); color: var(--accent-strong); opacity: 0.85; cursor: default; }
+
+/* 台账阶段徽章 + 筛选器 */
+.stageChip { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.stageNew { color: #51645e; background: #e8ece9; }
+.stageTouch { color: var(--accent-strong); background: var(--accent-soft); }
+.stageQuote { color: #8a5a12; background: var(--amber-soft); }
+.stageWin { color: #fff; background: var(--accent); }
+.ledgerFilters { display: flex; gap: 8px; flex-wrap: wrap; }
+.ledgerFilters input, .ledgerFilters select {
+  min-height: 34px; padding: 0 10px; border: 1px solid var(--line-strong);
+  border-radius: 5px; background: #fff; font-size: 12px;
+}
+.ledgerFilters input { width: 200px; }
+
+/* 客户唯一编码芯片 */
+.codeChip {
+  display: inline-flex; align-items: center; margin-left: 10px; padding: 2px 8px;
+  color: var(--accent-strong); background: var(--surface); border: 1px solid #cfeee8; border-radius: 4px;
+  font-size: 10px; letter-spacing: 0.06em; cursor: copy; vertical-align: middle;
+}
+.codeChip:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* 台账表单 V2 + 沟通日志时间线 */
+.ledgerFormV2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; }
+.ledgerFormV2 label { display: grid; gap: 5px; font-size: 11px; font-weight: 700; color: var(--graphite); }
+.ledgerFormV2 input, .ledgerFormV2 textarea {
+  min-height: 38px; padding: 8px 11px; border: 1px solid var(--line-strong);
+  border-radius: 5px; background: #fff; font-size: 13px; font-family: inherit; resize: vertical;
+}
+.ledgerFormV2 input:focus, .ledgerFormV2 textarea:focus { outline: 2px solid rgba(15, 138, 120, 0.25); border-color: var(--accent); }
+.codeField input { font-family: Consolas, monospace; letter-spacing: 0.06em; }
+.ledgerBody { grid-template-columns: 1fr 1fr 1.4fr !important; }
+.logTimeline { display: grid; gap: 0; }
+.logItem { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.logItem:last-child { border-bottom: 0; }
+.logItem small { color: var(--muted); font-family: Consolas, monospace; font-size: 10px; white-space: nowrap; padding-top: 2px; }
+.logItem span { font-size: 12px; color: var(--graphite); line-height: 1.6; }
+.logDelete { border: 0; background: none; color: #b42318; font-size: 10.5px; cursor: pointer; opacity: 0.7; }
+.logDelete:hover { opacity: 1; }
+@media (max-width: 1100px) {
+  .ledgerFormV2 { grid-template-columns: 1fr; }
+  .ledgerBody { grid-template-columns: 1fr !important; }
+}
+.exportCard.isPicked { border-color: var(--accent); background: var(--accent-soft); }
+
+/* AI 设置：服务商链接 + 多邮箱卡片 */
+.providerLink { color: var(--accent-strong); font-weight: 700; text-decoration: underline; font-size: 12px; }
+.providerLink:hover { color: var(--accent); }
+.mailboxList { display: grid; gap: 8px; margin-bottom: 12px; }
+.mailboxCard {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px;
+}
+.mailboxCard.isEditing { border-color: var(--accent); background: var(--accent-soft); }
+.mailboxCard strong { display: block; font-size: 13px; }
+.mailboxCard span { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; }
+.mailboxCard small { display: block; margin-top: 2px; color: var(--accent-strong); font-size: 10.5px; }
+.mailboxActions { display: flex; gap: 6px; flex: none; }
+.checkLine { display: flex; align-items: center; gap: 8px; }
+.checkLine input { width: auto; }

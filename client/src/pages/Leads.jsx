@@ -6,6 +6,7 @@ import { request } from "../api.js";
 export function Leads({ leads, plan, onError }) {
   const [usage, setUsage] = useState(null);
   const [reports, setReports] = useState({});
+  const [addedToLedger, setAddedToLedger] = useState({});
   const [running, setRunning] = useState("");
   const [error, setError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
@@ -29,6 +30,33 @@ export function Leads({ leads, plan, onError }) {
       onError?.(err);
     } finally {
       setRunning("");
+    }
+  }
+
+  async function addToLedger(lead) {
+    setError("");
+    try {
+      await request("/customer-ledger", {
+        method: "POST",
+        body: {
+          company: lead.company,
+          country: lead.country,
+          website: lead.website,
+          grade: lead.fitScore >= 85 ? "A" : "B",
+          stage: "待开发",
+          fitScore: lead.fitScore,
+          confidenceScore: lead.confidenceScore,
+          evidence: lead.evidence,
+          riskFlags: lead.riskFlags,
+          nextAction: "复核证据后发送首封开发信。"
+        }
+      });
+      setAddedToLedger((current) => ({ ...current, [lead.id]: true }));
+      setExportMessage(`「${lead.company}」已加入客户台账，可在跟进日程安排首封开发信。`);
+      window.setTimeout(() => setExportMessage(""), 3000);
+    } catch (err) {
+      if (err.code === "UPGRADE_REQUIRED") { setError(err.message); onError?.(err); return; }
+      setError(err.message);
     }
   }
 
@@ -79,17 +107,19 @@ export function Leads({ leads, plan, onError }) {
       {error && <p className="formError">{error}</p>}
 
       <div className="leadCards">
-        {leads.map((lead, index) => (
-          <LeadCard
-            key={lead.id}
-            lead={lead}
-            index={index}
-            onResearch={() => runResearch(lead)}
-            running={running === lead.id}
-            deepOn={deepOn}
-            report={reports[lead.id]}
-          />
-        ))}
+              {leads.map((lead, index) => (
+                <LeadCard
+                  key={lead.id}
+                  lead={lead}
+                  index={index}
+                  onResearch={() => runResearch(lead)}
+                  onAddToLedger={() => addToLedger(lead)}
+                  inLedger={addedToLedger[lead.id]}
+                  running={running === lead.id}
+                  deepOn={deepOn}
+                  report={reports[lead.id]}
+                />
+              ))}
       </div>
 
       <div className={`gateRow ${deepOn ? "unlocked" : ""}`} style={{ marginTop: 14 }}>
@@ -105,7 +135,7 @@ function gradeOf(fit) {
   return fit >= 84 ? "A 级客户" : fit >= 80 ? "B 级客户" : "C 级客户";
 }
 
-function LeadCard({ lead, index, onResearch, running, deepOn, report }) {
+function LeadCard({ lead, index, onResearch, onAddToLedger, inLedger, running, deepOn, report }) {
   const linkedin = `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(lead.company)}`;
   const google = `https://www.google.com/search?q=${encodeURIComponent(`${lead.company} ${lead.country}`)}`;
   return (
@@ -113,13 +143,28 @@ function LeadCard({ lead, index, onResearch, running, deepOn, report }) {
       <header className="lcHead">
         <span className="lcNum">{String(index + 1).padStart(2, "0")}</span>
         <div className="lcTitle">
-          <span className="lcLoc">{lead.country} · {lead.city} · {gradeOf(lead.fitScore)}</span>
+          <span className="lcLoc">
+            {lead.country} · {lead.city} · {gradeOf(lead.fitScore)}
+            {lead.customerCode ? (
+              <span
+                className="codeChip mono"
+                title="点击复制客户编码"
+                onClick={() => { navigator.clipboard?.writeText(lead.customerCode); }}
+                type="button"
+              >
+                {lead.customerCode} ⧉
+              </span>
+            ) : null}
+          </span>
           <h3>{lead.company}</h3>
           <p className="lcIntro">{lead.products}</p>
         </div>
         <div className="lcScores">
           <span className="scoreBadge">匹配 <b>{lead.fitScore}</b></span>
           <span className="scoreBadge alt">可信 <b>{lead.confidenceScore}</b></span>
+          <button className="researchBtn secondaryLike" disabled={inLedger} onClick={onAddToLedger} type="button" title="沉淀为客户台账，纳入跟进与背调体系">
+            {inLedger ? "已入台账 ✓" : "加入台账"}
+          </button>
           <button className="researchBtn" disabled={running} onClick={onResearch} type="button">
             {running ? "背调中…" : deepOn ? "深度背调" : "轻量背调"}
           </button>

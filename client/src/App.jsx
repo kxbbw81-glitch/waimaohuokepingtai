@@ -169,7 +169,7 @@ export function App() {
           {activeView === "send" && <SendMail plan={plan} onError={handleActionError} />}
           {activeView === "exports" && <Exports plan={plan} leads={leads} onError={handleActionError} />}
           {activeView === "trial" && <PublicTrial currentPlanKey={plan?.key} isAdmin={isAdmin} />}
-          {activeView === "profile" && <CompanyProfile />}
+          {activeView === "profile" && <CompanyProfile plan={plan} onError={handleActionError} />}
           {activeView === "admin" && isAdmin && <AdminDashboard onSelectTask={selectTask} onUserChanged={loadSession} />}
         </div>
       </main>

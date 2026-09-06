@@ -1,4 +1,5 @@
 import { leadRepository } from "../repositories/leadRepository.js";
+import { randomInt } from "node:crypto";
 import { professionalRepository } from "../repositories/professionalRepository.js";
 import { taskRepository } from "../repositories/taskRepository.js";
 import { userRepository } from "../repositories/userRepository.js";
@@ -53,14 +54,26 @@ function inferStatus(createdAt, currentStatus) {
   return "completed";
 }
 
+function newCustomerCode(used) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code;
+  do {
+    code = "CUS-" + Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
+  } while (used.has(code));
+  used.add(code);
+  return code;
+}
+
 function buildLeads(task) {
   // 任务按 20 家/组分批推进，组数 = ceil(目标/20)，上限由套餐决定。
   // 客户线索只保留 20 家真实样例，不生成 "Sourcing Partner N" 之类凑数数据。
   const count = Math.max(1, Math.min(20, Number(task.target_count || task.requested_leads || 20)));
+  const usedCodes = new Set(leadRepository.allCustomerCodes());
   return companies.slice(0, count).map((company, index) => ({
     id: id("lead"),
     taskId: task.id,
     company,
+    customerCode: newCustomerCode(usedCodes),
     country: task.market,
     city: ["Dubai", "Berlin", "Rotterdam", "Toronto", "Singapore"][index % 5],
     website: `https://example.com/${company.toLowerCase().replaceAll(" ", "-")}`,
@@ -184,16 +197,16 @@ export const taskService = {
   }
 };
 
-// 任务完成桥接：高匹配线索沉淀进客户台账，并为最优客户生成首条跟进（+1 天），
-// 这是工作台"自动提醒"生命周期引擎的入口。失败不影响任务结果。
+// 任务完成桥接：全部高匹配（≥80 分）线索沉淀进客户台账（受套餐容量与同名去重约束），
+// 并为最优客户生成首条跟进（+1 天）。这是工作台"自动提醒"生命周期引擎的入口。失败不影响任务结果。
 function bridgeLeadsToLedger(userId, leads) {
   try {
     const user = userRepository.findById(userId);
     const quotas = planQuotas(user);
     const limit = quotas.customerLedgerLimit;
     let count = professionalRepository.counts(userId).customers;
-    const existing = new Set(professionalRepository.listCustomers(userId).map((row) => row.company));
-    const top = [...leads].sort((a, b) => b.fitScore - a.fitScore).filter((lead) => lead.fitScore >= 80).slice(0, 5);
+    const existing = new Set(professionalRepository.listCustomers(userId).map((row) => row.company.toLowerCase()));
+    const top = [...leads].sort((a, b) => b.fitScore - a.fitScore).filter((lead) => lead.fitScore >= 80);
     let firstCustomer = null;
     for (const lead of top) {
       if (limit !== null && count >= limit) break;
@@ -204,6 +217,7 @@ function bridgeLeadsToLedger(userId, leads) {
         userId,
         projectId: null,
         company: lead.company,
+        customerCode: lead.customerCode,
         country: lead.country,
         website: lead.website,
         contactEmail: "",

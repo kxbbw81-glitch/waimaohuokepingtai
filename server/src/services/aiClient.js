@@ -3,6 +3,12 @@ import { professionalRepository } from "../repositories/professionalRepository.j
 const providerDefaults = {
   openai: "https://api.openai.com/v1",
   deepseek: "https://api.deepseek.com/v1",
+  moonshot: "https://api.moonshot.cn/v1",
+  zhipu: "https://open.bigmodel.cn/api/paas/v4",
+  ernie: "https://aip.baidubce.com/v2",
+  spark: "https://spark-api-open.xf-yun.com/v1",
+  hunyuan: "https://api.hunyuan.cloud.tencent.com/v1",
+  minimax: "https://api.minimaxi.chat/v1",
   tongyi: "https://dashscope.aliyuncs.com/compatible-mode/v1",
   ollama: "http://127.0.0.1:11434/v1",
   compatible: ""
