@@ -20,7 +20,7 @@ export const navGroups = [
     { key: "send", label: "邮件发送", icon: "➤", module: "email_send" }
   ]},
   { group: "AI 智能沟通", items: [
-    { key: "assistant", label: "沟通助手", icon: "✦" }
+    { key: "assistant", label: "沟通助手", icon: "✦", paidService: true }
   ]},
   { group: "产品", items: [
     { key: "products", label: "产品库", icon: "▦" },

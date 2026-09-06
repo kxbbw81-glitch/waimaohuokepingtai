@@ -405,6 +405,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
   .brand > span:last-child, .navItem > span:not(.navCode), .navItem b, .navItem svg, .profileLink > span:nth-child(2), .profileLink svg:last-child, .sidebarFoot p, .liveChip { display: none; }
   .sidebar > .planCard, .primaryNav .navGroupLabel { display: none; }
   .primaryNav .navItem > .navIcon { display: block; }
+  .primaryNav .navItem { position: relative; width: 100%; }
+  .primaryNav .navItem > .paidServiceBadge { display: inline-flex; position: absolute; top: 4px; right: 6px; padding: 2px; border: 0; background: transparent; }
+  .primaryNav .paidServiceBadge > span { display: none; }
+  .primaryNav .paidServiceBadge > svg { display: block; }
   .navItem { grid-template-columns: 1fr; place-items: center; padding: 0; border-left: 0; border-bottom: 3px solid transparent; }
   .navItem.isActive { border-bottom-color: var(--cyan-500); }
   .leadRow { grid-template-columns: 1fr; }

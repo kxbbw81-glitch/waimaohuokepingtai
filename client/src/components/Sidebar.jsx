@@ -1,4 +1,5 @@
 import { MODULE_PLAN_LABEL, navGroups } from "../data/mock.js";
+import { Lock } from "lucide-react";
 
 export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
   const plan = user?.plan;
@@ -26,13 +27,15 @@ export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
             <p className="navGroupLabel">{group.group}</p>
             {group.items.map((item) => {
               const isLocked = locked(item);
+              // 独立付费服务不等同于套餐升级，仍可进入查看其免费与付费方案。
+              const isPaidService = item.paidService && !isAdmin;
               const count = item.key === "leads" ? counts.leads : item.key === "outreach" ? counts.outreach : null;
               return (
                 <button
                   key={item.key}
                   aria-label={item.label}
-                  title={item.label}
-                  className={`navItem ${activeView === item.key ? "isActive" : ""} ${isLocked ? "isLocked" : ""}`}
+                  title={isPaidService ? `${item.label} · 单独付费服务` : item.label}
+                  className={`navItem ${activeView === item.key ? "isActive" : ""} ${isLocked || isPaidService ? "isLocked" : ""}`}
                   onClick={() => (isLocked ? onUpgrade({ feature: item.module, source: "nav" }) : onNavigate(item.key))}
                   type="button"
                 >
@@ -40,6 +43,7 @@ export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
                   <span>{item.label}</span>
                   {count ? <b>{count}</b> : null}
                   {isLocked && <span className="planBadge">🔒 {MODULE_PLAN_LABEL[item.module]}</span>}
+                  {isPaidService && <span className="planBadge paidServiceBadge" aria-label="单独付费"><Lock size={10} aria-hidden="true" /><span>单独付费</span></span>}
                 </button>
               );
             })}
