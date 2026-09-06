@@ -30,6 +30,7 @@ router.get("/tasks/:id/leads", taskController.leads);
 
 router.get("/acquisition-skills", acquisitionSkillController.list);
 router.post("/acquisition-skills", requireAdmin, acquisitionSkillController.create);
+router.post("/acquisition-skills/import-zip", requireAdmin, professionalController.importSkillPackage);
 
 // 客户背调：轻量按月配额（服务层 feature_usage 计数）；深度为转化版模块。
 router.get("/research/usage", professionalController.researchUsage);

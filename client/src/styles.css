@@ -736,3 +736,18 @@ button:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
 .mailboxActions { display: flex; gap: 6px; flex: none; }
 .checkLine { display: flex; align-items: center; gap: 8px; }
 .checkLine input { width: auto; }
+
+/* AI 智能沟通页签条 */
+.assistantTabs { display: flex; gap: 0; margin-top: 14px; border-bottom: 2px solid var(--line); }
+.assistantTab {
+  flex: 1; display: grid; gap: 3px; padding: 12px 16px; text-align: left;
+  background: var(--canvas); border: 1px solid var(--line); border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0; cursor: pointer; transition: 150ms; margin-right: -1px;
+}
+.assistantTab:last-child { margin-right: 0; }
+.assistantTab strong { font-size: 13.5px; color: var(--muted); }
+.assistantTab small { font-size: 10.5px; color: var(--muted); opacity: 0.7; }
+.assistantTab:hover { background: var(--accent-soft); }
+.assistantTab.isActive { background: var(--surface); border-bottom-color: var(--surface); border-color: var(--line) var(--line) var(--surface); }
+.assistantTab.isActive strong { color: var(--accent-strong); }
+.assistantTab.isActive small { color: var(--accent-strong); opacity: 0.8; }

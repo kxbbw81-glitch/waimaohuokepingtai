@@ -3,8 +3,10 @@ services/professionalService.js
 services/taskService.js
 services/aiClient.js
 services/feishuClient.js
+services/skillPackageImporter.js
 controllers/professionalController.js
 repositories/leadRepository.js
 repositories/professionalRepository.js
 routes.js
 db.js
+paths.js

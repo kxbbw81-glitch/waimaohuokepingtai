@@ -93,6 +93,11 @@ const sendSchema = z.object({
   mailboxId: z.string()
 });
 
+const skillPackageSchema = z.object({
+  fileName: z.string().max(220).optional(),
+  fileBase64: z.string().min(10)
+});
+
 const logSchema = z.object({
   content: z.string().min(1, "请填写沟通内容").max(4000)
 });
@@ -232,6 +237,9 @@ export const professionalController = {
     professionalService.assistantReply(req.auth, assistantSchema.parse(req.body)).then((result) => ok(res, result)).catch(next);
   },
 
+  importSkillPackage(req, res, next) {
+    Promise.resolve(professionalService.importSkillPackage(skillPackageSchema.parse(req.body))).then((result) => ok(res, result)).catch(next);
+  },
   researchUsage(req, res) { ok(res, professionalService.researchUsage(req.auth)); },
   runLiteResearch(req, res, next) {
     professionalService.runLiteResearch(req.auth, req.body || {}).then((report) => ok(res, { report })).catch(next);

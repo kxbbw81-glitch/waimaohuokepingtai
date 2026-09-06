@@ -8,6 +8,7 @@ import { aiClient } from "./aiClient.js";
 import { smtpClient } from "./smtpClient.js";
 import { buildProfessionalWorkbook } from "./excelExporter.js";
 import XLSX from "xlsx";
+import { importSkillPackage } from "./skillPackageImporter.js";
 import { parseCustomsFile } from "./customsParser.js";
 import { feishuClient } from "./feishuClient.js";
 import { id } from "../utils/ids.js";
@@ -764,6 +765,10 @@ export const professionalService = {
       createdAt,
       updatedAt: createdAt
     }));
+  },
+
+  importSkillPackage(input) {
+    return importSkillPackage(input);
   },
 
   lookupLeadByCode(auth, code) {

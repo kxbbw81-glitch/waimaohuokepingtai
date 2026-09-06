@@ -11,6 +11,25 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [skillZipMessage, setSkillZipMessage] = useState("");
+  const [skillZipError, setSkillZipError] = useState("");
+
+  async function importSkillZip(file) {
+    setSkillZipMessage(""); setSkillZipError("");
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+        reader.onerror = () => reject(reader.error || new Error("文件读取失败"));
+        reader.readAsDataURL(file);
+      });
+      const data = await request("/acquisition-skills/import-zip", { method: "POST", body: { fileName: file.name, fileBase64: base64 } });
+      setSkillZipMessage(data.message);
+      load();
+    } catch (err) {
+      setSkillZipError(err.message);
+    }
+  }
 
   async function load() {
     setError("");
@@ -106,13 +125,22 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
           <section className="skillFolderRule">
             <p className="eyebrow">LOCAL FOLDER ONLY</p>
             <h4>获客 skill 导入规则</h4>
-            <p>把获客 skill 文件夹放进平台安装目录的 <code>acquisition-skills/</code>，SKILL.md 中用 <code>min_plan:</code> 标注所需套餐（explorer / growth / conversion）。平台不扫描全局目录，也不在后台手动创建 skill。</p>
+            <p>方式一：把获客 skill 文件夹放进平台安装目录的 <code>acquisition-skills/</code>，SKILL.md 中用 <code>min_plan:</code> 标注所需套餐。</p>
+            <p>方式二：上传 Skill 包 ZIP（内含多个 skill 文件夹），系统自动解压到 <code>acquisition-skills/</code> 并同步入库。</p>
             <pre>{`acquisition-skills/
   websearch-buyer-research/   explorer
   customs-importer-screening/ growth
   multilingual-buyer-search/  conversion
     SKILL.md`}</pre>
-            <button className="secondaryButton" onClick={load} type="button">重新同步目录</button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button className="secondaryButton" onClick={load} type="button">重新同步目录</button>
+              <label className="secondaryButton" style={{ cursor: "pointer", textAlign: "center" }}>
+                <input type="file" accept=".zip" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importSkillZip(f); e.target.value = ""; }} />
+                导入 Skill 包（ZIP）
+              </label>
+            </div>
+            {skillZipMessage && <p className="saveToast" style={{ marginTop: 8 }}>{skillZipMessage}</p>}
+            {skillZipError && <p className="formError" style={{ marginTop: 8 }}>{skillZipError}</p>}
           </section>
         </div>
       </section>
