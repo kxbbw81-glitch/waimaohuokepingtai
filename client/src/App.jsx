@@ -45,6 +45,13 @@ export function App() {
   const isAdmin = user?.role === "admin";
   const plan = user?.plan || null;
 
+  // 余额归零或恢复零余额会话时立即提示；依赖值不变的轮询不会重复打扰。
+  useEffect(() => {
+    if (user?.role === "guest" && guestId && guestQuota === 0) {
+      setQuotaModal(true);
+    }
+  }, [user?.role, guestId, guestQuota]);
+
   async function loadSession() {
     const data = await request("/session");
     setSession(data.session);
