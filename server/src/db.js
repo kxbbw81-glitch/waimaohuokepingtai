@@ -58,7 +58,15 @@ export function initDatabase() {
     "ALTER TABLE customer_accounts ADD COLUMN customer_code TEXT",
     "ALTER TABLE customer_accounts ADD COLUMN contact_name TEXT",
     "ALTER TABLE customer_accounts ADD COLUMN contact_phone TEXT",
-    "ALTER TABLE customer_accounts ADD COLUMN notes TEXT"
+    "ALTER TABLE customer_accounts ADD COLUMN notes TEXT",
+    "ALTER TABLE products ADD COLUMN product_code TEXT",
+    "ALTER TABLE products ADD COLUMN price REAL",
+    "ALTER TABLE products ADD COLUMN supply_price REAL",
+    "ALTER TABLE products ADD COLUMN moq TEXT",
+    "ALTER TABLE products ADD COLUMN delivery_days INTEGER",
+    "ALTER TABLE products ADD COLUMN certifications TEXT",
+    "ALTER TABLE products ADD COLUMN image_url TEXT",
+    "ALTER TABLE products ADD COLUMN remarks TEXT"
   ];
   for (const sql of migrations) {
     try {

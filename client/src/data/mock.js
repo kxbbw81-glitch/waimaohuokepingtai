@@ -19,6 +19,13 @@ export const navGroups = [
     { key: "quote", label: "外贸报价", icon: "¥", module: "quote_basic" },
     { key: "send", label: "邮件发送", icon: "➤", module: "email_send" }
   ]},
+  { group: "AI 智能沟通", items: [
+    { key: "assistant", label: "沟通助手", icon: "✦" }
+  ]},
+  { group: "产品", items: [
+    { key: "products", label: "产品库", icon: "▦" },
+    { key: "knowledge", label: "产品知识库", icon: "◈", module: "product_knowledge_base" }
+  ]},
   { group: "工具", items: [
     { key: "exports", label: "导出中心", icon: "⇩" },
     { key: "profile", label: "企业与 AI 设置", icon: "⚙" }
@@ -36,7 +43,8 @@ export const MODULE_PLAN_LABEL = {
   customs_import: "增长版",
   quote_basic: "增长版",
   email_send: "转化版",
-  inbox_ai: "转化版"
+  inbox_ai: "转化版",
+  product_knowledge_base: "增长版"
 };
 
 export const viewMeta = {
@@ -49,6 +57,9 @@ export const viewMeta = {
   followups: ["跟进日程 · FOLLOW-UP CALENDAR"],
   ledger: ["客户台账 · CUSTOMER LEDGER"],
   inbox: ["AI 收件箱 · REPLY INTELLIGENCE"],
+  products: ["产品库 · PRODUCT LIBRARY"],
+  knowledge: ["产品知识库 · PRODUCT KNOWLEDGE BASE"],
+  assistant: ["AI 智能沟通 · COMMUNICATION ASSISTANT"],
   quote: ["外贸报价 · QUOTATION"],
   send: ["邮件发送 · EMAIL SENDING"],
   exports: ["导出中心 · EXPORT CENTER"],

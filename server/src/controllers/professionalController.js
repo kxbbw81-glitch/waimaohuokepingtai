@@ -4,10 +4,18 @@ import { ok } from "../utils/respond.js";
 
 const productSchema = z.object({
   name: z.string().min(2).max(160),
-  keywords: z.string().min(2).max(500),
-  category: z.string().min(2).max(120),
-  applications: z.string().min(2).max(1000),
-  advantages: z.string().min(2).max(1000),
+  productCode: z.string().max(40).optional().or(z.literal("")),
+  keywords: z.string().max(500).optional().or(z.literal("")),
+  category: z.string().max(120).optional().or(z.literal("")),
+  applications: z.string().max(4000).optional().or(z.literal("")),
+  advantages: z.string().max(4000).optional().or(z.literal("")),
+  price: z.coerce.number().min(0).optional(),
+  supplyPrice: z.coerce.number().min(0).optional(),
+  moq: z.string().max(120).optional(),
+  deliveryDays: z.coerce.number().int().min(1).max(365).optional(),
+  certifications: z.string().max(500).optional(),
+  imageUrl: z.string().max(600).optional().or(z.literal("")),
+  remarks: z.string().max(2000).optional(),
   status: z.enum(["active", "paused", "archived"]).optional()
 });
 
@@ -87,6 +95,18 @@ const sendSchema = z.object({
 
 const logSchema = z.object({
   content: z.string().min(1, "请填写沟通内容").max(4000)
+});
+
+const importProductsSchema = z.object({
+  fileName: z.string().max(220).optional(),
+  fileBase64: z.string().min(10)
+});
+
+const assistantSchema = z.object({
+  customerMessage: z.string().min(2, "请粘贴客户原话").max(6000),
+  goal: z.string().max(200).optional(),
+  language: z.string().max(40).optional(),
+  tone: z.string().max(80).optional()
 });
 
 const inboxSchema = z.object({
@@ -192,6 +212,26 @@ export const professionalController = {
     ok(res, professionalService.deleteCustomerLog(req.auth, req.params.logId));
   },
 
+  productTemplate(req, res, next) {
+    professionalService.productTemplate().then((file) => {
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", 'attachment; filename="products-template.xlsx"');
+      res.send(file.buffer);
+    }).catch(next);
+  },
+  importProducts(req, res, next) {
+    Promise.resolve(professionalService.importProducts(req.auth, importProductsSchema.parse(req.body))).then((result) => ok(res, result)).catch(next);
+  },
+  knowledgeStats(req, res) {
+    ok(res, professionalService.knowledgeStats(req.auth));
+  },
+  searchKnowledge(req, res) {
+    ok(res, professionalService.searchKnowledge(req.auth, req.query.q || ""));
+  },
+  assistantReply(req, res, next) {
+    professionalService.assistantReply(req.auth, assistantSchema.parse(req.body)).then((result) => ok(res, result)).catch(next);
+  },
+
   researchUsage(req, res) { ok(res, professionalService.researchUsage(req.auth)); },
   runLiteResearch(req, res, next) {
     professionalService.runLiteResearch(req.auth, req.body || {}).then((report) => ok(res, { report })).catch(next);
@@ -219,6 +259,9 @@ export const professionalController = {
       res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
       res.send(file.buffer);
     }).catch(next);
+  },
+  initFeishuTable(req, res, next) {
+    professionalService.initializeFeishuTable(req.auth).then((result) => ok(res, result)).catch(next);
   },
   exportFeishu(req, res, next) {
     professionalService.exportFeishu(req.auth).then((result) => ok(res, result)).catch(next);

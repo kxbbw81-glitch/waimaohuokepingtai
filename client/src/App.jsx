@@ -19,6 +19,9 @@ import { Research } from "./pages/Research.jsx";
 import { Quote } from "./pages/Quote.jsx";
 import { SendMail } from "./pages/SendMail.jsx";
 import { Exports } from "./pages/Exports.jsx";
+import { Products } from "./pages/Products.jsx";
+import { Knowledge } from "./pages/Knowledge.jsx";
+import { Assistant } from "./pages/Assistant.jsx";
 import { MODULE_PLAN_LABEL, navItems } from "./data/mock.js";
 
 export function App() {
@@ -166,6 +169,9 @@ export function App() {
           {activeView === "inbox" && <Inbox plan={plan} onError={handleActionError} />}
           {activeView === "customs" && <Customs plan={plan} onError={handleActionError} />}
           {activeView === "quote" && <Quote plan={plan} leads={leads} />}
+          {activeView === "products" && <Products plan={plan} onError={handleActionError} />}
+          {activeView === "knowledge" && <Knowledge plan={plan} onError={handleActionError} />}
+          {activeView === "assistant" && <Assistant plan={plan} onError={handleActionError} onNavigate={navigate} />}
           {activeView === "send" && <SendMail plan={plan} onError={handleActionError} />}
           {activeView === "exports" && <Exports plan={plan} leads={leads} onError={handleActionError} />}
           {activeView === "trial" && <PublicTrial currentPlanKey={plan?.key} isAdmin={isAdmin} />}

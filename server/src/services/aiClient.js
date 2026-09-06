@@ -123,6 +123,22 @@ export const aiClient = {
     }
   },
 
+  // 通用对话：返回 { ok, text, degraded, reason }。产品知识库语境由调用方拼进 prompt。
+  async chat(userId, systemPrompt, userPrompt) {
+    const settings = professionalRepository.getAiSettings(userId);
+    if (!settings || settings.provider === "codex") {
+      return { ok: false, text: "", degraded: true, reason: "本机 Codex 模式下智能沟通使用内置策略模板生成。" };
+    }
+    try {
+      const text = await chatCompletion(settings, `${systemPrompt}
+
+${userPrompt}`);
+      return { ok: Boolean(text && text.trim()), text, degraded: !text || !text.trim(), reason: text ? "" : "AI 返回为空" };
+    } catch (error) {
+      return { ok: false, text: "", degraded: true, reason: error.message };
+    }
+  },
+
   async research(userId, type, input, fallback) {
     const settings = professionalRepository.getAiSettings(userId);
     if (!settings || settings.provider === "codex") {

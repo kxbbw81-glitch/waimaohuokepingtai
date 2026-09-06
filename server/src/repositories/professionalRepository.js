@@ -32,19 +32,22 @@ export const professionalRepository = {
   findProduct(id, userId) {
     return findByUser("products", id, userId);
   },
+  allProductCodes() {
+    return db.prepare("SELECT product_code AS code FROM products WHERE product_code IS NOT NULL").all().map((row) => row.code);
+  },
   createProduct(product) {
     db.prepare(`
-      INSERT INTO products (id, user_id, name, keywords, category, applications, advantages, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(product.id, product.userId, product.name, product.keywords, product.category, product.applications, product.advantages, product.status, product.createdAt, product.updatedAt);
+      INSERT INTO products (id, user_id, name, product_code, price, supply_price, moq, delivery_days, certifications, image_url, remarks, keywords, category, applications, advantages, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(product.id, product.userId, product.name, product.productCode || null, product.price ?? null, product.supplyPrice ?? null, product.moq || null, product.deliveryDays ?? null, product.certifications || null, product.imageUrl || null, product.remarks || null, product.keywords, product.category, product.applications, product.advantages, product.status, product.createdAt, product.updatedAt);
     return this.findProduct(product.id, product.userId);
   },
   updateProduct(id, userId, patch) {
     db.prepare(`
       UPDATE products
-      SET name = ?, keywords = ?, category = ?, applications = ?, advantages = ?, status = ?, updated_at = ?
+      SET name = ?, product_code = ?, price = ?, supply_price = ?, moq = ?, delivery_days = ?, certifications = ?, image_url = ?, remarks = ?, keywords = ?, category = ?, applications = ?, advantages = ?, status = ?, updated_at = ?
       WHERE id = ? AND user_id = ?
-    `).run(patch.name, patch.keywords, patch.category, patch.applications, patch.advantages, patch.status, patch.updatedAt, id, userId);
+    `).run(patch.name, patch.productCode || null, patch.price ?? null, patch.supplyPrice ?? null, patch.moq || null, patch.deliveryDays ?? null, patch.certifications || null, patch.imageUrl || null, patch.remarks || null, patch.keywords, patch.category, patch.applications, patch.advantages, patch.status, patch.updatedAt, id, userId);
     return this.findProduct(id, userId);
   },
   deleteProduct(id, userId) {

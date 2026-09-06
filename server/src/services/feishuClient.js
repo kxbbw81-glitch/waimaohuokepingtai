@@ -56,6 +56,58 @@ async function syncCustomers(settings, customers) {
   };
 }
 
+// 一键初始化：按客户台账字段自动建表（字段类型 1=文本 2=数字 3=单选）。
+const LEDGER_TABLE_FIELDS = [
+  { field_name: "客户名称", type: 1 },
+  { field_name: "客户编码", type: 1 },
+  { field_name: "国家或地区", type: 1 },
+  { field_name: "开发阶段", type: 3, property: { options: [
+    { name: "新线索" }, { name: "已筛选" }, { name: "待开发" }, { name: "已联系" },
+    { name: "已回复" }, { name: "已报价" }, { name: "已成交" }
+  ] } },
+  { field_name: "评分", type: 2 },
+  { field_name: "可信度", type: 2 },
+  { field_name: "对接人", type: 1 },
+  { field_name: "联系方式", type: 1 },
+  { field_name: "公开邮箱", type: 1 },
+  { field_name: "官网", type: 1 },
+  { field_name: "下一步行动", type: 1 },
+  { field_name: "备注", type: 1 }
+];
+
+async function initializeTable(settings = {}, tableName = "客户台账") {
+  if (!settings.feishu_app_token || !settings.feishu_access_token) {
+    return {
+      mode: "mock",
+      degraded: true,
+      tableId: "tbl-auto-demo",
+      tableName,
+      reason: "未配置飞书 app_token 与访问 token：已按台账字段生成建表方案（演示）。配置后此按钮将在飞书真实建表并自动保存 table_id。"
+    };
+  }
+  const baseUrl = new URL(FEISHU_BASE_URL);
+  if (baseUrl.hostname !== "open.feishu.cn") throw Object.assign(new Error("飞书接口地址校验失败"), { status: 400 });
+  const url = `${FEISHU_BASE_URL}/apps/${encodeURIComponent(settings.feishu_app_token)}/tables`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${settings.feishu_access_token}`, "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify({ table: { name: tableName, default_view_name: "客户台账视图", fields: LEDGER_TABLE_FIELDS } })
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.code !== 0) {
+    const message = payload?.msg || payload?.message || response.statusText || "飞书建表失败";
+    throw Object.assign(new Error(`飞书 Bitable 建表失败：${message}`), { status: 502 });
+  }
+  return {
+    mode: "feishu_bitable",
+    degraded: false,
+    tableId: payload?.data?.table_id || "",
+    tableName,
+    appToken: settings.feishu_app_token
+  };
+}
+
 export const feishuClient = {
-  syncCustomers
+  syncCustomers,
+  initializeTable
 };

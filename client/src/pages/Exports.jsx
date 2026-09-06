@@ -43,6 +43,25 @@ export function Exports({ plan, leads, onError }) {
     }
   }
 
+  async function initFeishuTable() {
+    setError("");
+    try {
+      const response = await fetch("/api/exports/feishu/init", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "application/json" },
+        body: "{}"
+      });
+      const payload = await response.json();
+      if (!response.ok || payload.code !== 0) throw new Error(payload.message || "初始化失败");
+      setMessage(payload.data.degraded
+        ? `已生成建表方案（演示模式）：${payload.data.reason}`
+        : `飞书数据表「${payload.data.tableName}」已自动创建，table_id 已保存，可直接同步。`);
+    } catch (err) {
+      setError(err.message);
+      onError?.(err);
+    }
+  }
+
   async function exportFeishu() {
     setError("");
     try {

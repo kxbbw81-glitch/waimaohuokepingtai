@@ -39,6 +39,7 @@ router.post("/research/deep", requireCapability("deep_research"), professionalCo
 // 导出三级：CSV 全套餐 → 专业 Excel 增长版专属 → 飞书转化版。
 router.get("/exports/csv", requireCapability("lead_export_csv"), professionalController.exportCsv);
 router.get("/exports/excel", requireCapability("excel_export"), professionalController.exportExcel);
+router.post("/exports/feishu/init", requireCapability("feishu_export"), professionalController.initFeishuTable);
 router.post("/exports/feishu", requireCapability("feishu_export"), professionalController.exportFeishu);
 
 // 管理员：后台总览 + 套餐分配（本期升档落点）。
@@ -47,6 +48,15 @@ router.put("/admin/users/:id/plan", requireAdmin, adminController.setPlan);
 
 // 台账 / 跟进 / 产品 / 项目 / AI 设置：登录即可用，容量与配额在服务层校验。
 router.get("/professional/overview", professionalController.overview);
+
+// 产品库：模板下载与批量导入（配额在服务层）。
+router.get("/products/template", professionalController.productTemplate);
+router.post("/products/import", professionalController.importProducts);
+// 产品知识库（RAG-lite）：统计与检索。增长版起能力。
+router.get("/knowledge/stats", requireCapability("product_knowledge_base"), professionalController.knowledgeStats);
+router.get("/knowledge/search", requireCapability("product_knowledge_base"), professionalController.searchKnowledge);
+// AI 智能沟通：基于产品知识库生成回复草稿（人工确认后使用）。
+router.post("/assistant/reply", professionalController.assistantReply);
 
 router.get("/products", professionalController.listProducts);
 router.post("/products", professionalController.createProduct);

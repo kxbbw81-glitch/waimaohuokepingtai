@@ -125,6 +125,22 @@ export function CompanyProfile({ plan, onError }) {
 
   function setError2Message(text) { setMessage(text); }
 
+  async function initFeishuTable() {
+    setMessage("");
+    try {
+      const data = await request("/exports/feishu/init", { method: "POST", body: {} });
+      if (data.degraded) {
+        setMessage(`已生成建表方案（演示模式）：${data.reason}`);
+      } else {
+        setMessage(`飞书数据表「${data.tableName}」创建成功，table_id 已自动保存：${data.tableId}`);
+        loadSettings();
+      }
+    } catch (err) {
+      setMessage(err.message);
+      onError?.(err);
+    }
+  }
+
   async function testAi() {
     setMessage("");
     try {
@@ -343,7 +359,11 @@ export function CompanyProfile({ plan, onError }) {
               <label><span>飞书访问 Token</span><input type="password" value={aiForm.feishuAccessToken} onChange={(event) => setAiForm({ ...aiForm, feishuAccessToken: event.target.value })} placeholder="保存后不回显；留空沿用本地已存 token" /></label>
             </div>
             <p className="lcHint" style={{ marginTop: 8 }}>获取方式：飞书多维表格链接复制 app_token；开放平台创建应用并开通 bitable 权限后获取 user_access_token。</p>
-            <div className="inlineActions"><button className="primaryButton" onClick={saveAi} type="button">保存飞书配置</button></div>
+            <div className="inlineActions">
+              <button className="primaryButton" onClick={saveAi} type="button">保存飞书配置</button>
+              <button className="secondaryButton" onClick={initFeishuTable} type="button">一键初始化数据表（按台账字段建表）</button>
+            </div>
+            <p className="lcHint">初始化后无需手工创建数据表或复制 table_id：系统自动按台账 13 个字段建表并保存。已初始化时重复点击会新建一张同名表。</p>
           </>
         ) : (
           <div className="gateRow">

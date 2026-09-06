@@ -93,6 +93,9 @@ export const FEATURES = {
   multi_mailbox: { label: "多邮箱切换", minPlan: "conversion" },
   inbox_ai: { label: "AI 收件箱 / 回复分析", minPlan: "conversion" },
   deep_research: { label: "深度背调", minPlan: "conversion" },
+  product_library: { label: "产品库", minPlan: "explorer" },
+  product_knowledge_base: { label: "产品知识库（RAG 检索）", minPlan: "growth" },
+  ai_assistant: { label: "AI 智能沟通助手（免费档）", minPlan: "explorer" },
   skill_tier_growth: { label: "增长版获客 Skill（海关/社媒/深度核验）", minPlan: "growth" },
   skill_tier_conversion: { label: "全部 6 套获客 Skill", minPlan: "conversion" }
 };
