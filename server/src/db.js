@@ -32,6 +32,12 @@ export function initDatabase() {
   const schema = fs.readFileSync(schemaPath, "utf8");
   db.exec(schema);
   const migrations = [
+    "ALTER TABLE users ADD COLUMN access_mode TEXT NOT NULL DEFAULT 'trial'",
+    "ALTER TABLE tasks ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'legacy_demo'",
+    "ALTER TABLE tasks ADD COLUMN current_group INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE tasks ADD COLUMN group_verified_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE email_drafts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE customer_accounts ADD COLUMN email_opt_out INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE tasks ADD COLUMN customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商'",
     "ALTER TABLE tasks ADD COLUMN target_count INTEGER NOT NULL DEFAULT 20",
     "ALTER TABLE tasks ADD COLUMN research_mode TEXT NOT NULL DEFAULT 'standard'",
@@ -77,6 +83,15 @@ export function initDatabase() {
     }
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_tasks_acquisition_skill_id ON tasks(acquisition_skill_id)");
+  db.exec(`CREATE TABLE IF NOT EXISTS access_grants (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), admin_id TEXT NOT NULL REFERENCES users(id),
+    access_mode TEXT NOT NULL CHECK(access_mode IN ('trial','licensed')), note TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS send_approvals (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), draft_id TEXT NOT NULL REFERENCES email_drafts(id),
+    mailbox_id TEXT NOT NULL REFERENCES mailboxes(id), snapshot TEXT NOT NULL, evidence_url TEXT NOT NULL,
+    created_at TEXT NOT NULL, expires_at TEXT NOT NULL, consumed INTEGER NOT NULL DEFAULT 0
+  );`);
   backfillCustomerCodes();
   ensureDefaultSkillFolders();
   syncAcquisitionSkillsFromFolder();
@@ -102,13 +117,15 @@ function backfillCustomerCodes() {
     updateLead.run(newCode(), row.id);
   }
   // 台账客户与线索同名 → 认领线索的编码（保持线索→台账可追溯），否则发新码。
-  const leadCodeByCompany = new Map(
-    db.prepare("SELECT company, customer_code AS code FROM leads WHERE customer_code IS NOT NULL")
-      .all().map((row) => [String(row.company).trim().toLowerCase(), row.code])
-  );
+  const findOwnedLead = db.prepare(`
+    SELECT l.customer_code AS code FROM leads l JOIN tasks t ON t.id=l.task_id
+    WHERE t.user_id=? AND lower(trim(l.company))=lower(trim(?)) AND l.customer_code IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_accounts a WHERE a.customer_code=l.customer_code)
+    ORDER BY l.created_at DESC LIMIT 1
+  `);
   const updateAccount = db.prepare("UPDATE customer_accounts SET customer_code = ? WHERE id = ? AND customer_code IS NULL");
-  for (const row of db.prepare("SELECT id, company FROM customer_accounts WHERE customer_code IS NULL").all()) {
-    const adopted = leadCodeByCompany.get(String(row.company).trim().toLowerCase());
+  for (const row of db.prepare("SELECT id, user_id, company FROM customer_accounts WHERE customer_code IS NULL").all()) {
+    const adopted = findOwnedLead.get(row.user_id, row.company)?.code;
     updateAccount.run(adopted || newCode(), row.id);
     if (adopted) used.add(adopted);
   }

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { connectionController } from "./controllers/connectionController.js";
 import { adminController } from "./controllers/adminController.js";
 import { acquisitionSkillController } from "./controllers/acquisitionSkillController.js";
 import { authController } from "./controllers/authController.js";
@@ -17,7 +18,8 @@ router.get("/health", (req, res) => ok(res, { status: "ok" }));
 // 免密访客体验；额度只能随已认证的任务创建在服务端占用。
 router.post("/guest/init", guestTrialController.init);
 router.get("/plans", planController.list);
-router.post("/auth/guest", authController.guest);
+// 旧入口沿用同一设备/IP策略，不能创建无指纹的新体验账号。
+router.post("/auth/guest", guestTrialController.init);
 router.post("/auth/admin/login", authController.adminLogin);
 
 router.use(requireAuth);
@@ -49,6 +51,7 @@ router.post("/exports/feishu", requireCapability("feishu_export"), professionalC
 // 管理员：后台总览 + 套餐分配（本期升档落点）。
 router.get("/admin/overview", requireAdmin, adminController.overview);
 router.put("/admin/users/:id/plan", requireAdmin, adminController.setPlan);
+router.put("/admin/users/:id/access", requireAdmin, adminController.setAccess);
 router.post("/admin/users/:id/trial-quota", requireAdmin, adminController.addTrialGroups);
 router.get("/admin/finance", requireAdmin, adminController.finance);
 router.post("/admin/finance/receipts", requireAdmin, adminController.recordReceipt);
@@ -94,6 +97,13 @@ router.put("/followups/:id", professionalController.updateFollowup);
 router.delete("/followups/:id", professionalController.deleteFollowup);
 
 router.get("/ai-settings", professionalController.getAiSettings);
+router.get("/search-settings", requireCapability("task_create"), connectionController.search);
+router.put("/search-settings", requireCapability("task_create"), connectionController.saveSearch);
+router.get("/ai-settings/codex-status", connectionController.codex);
+router.get("/mailboxes/:id/imap", requireCapability("inbox_ai"), connectionController.imap);
+router.put("/mailboxes/:id/imap", requireCapability("inbox_ai"), connectionController.saveImap);
+router.post("/mailboxes/:id/imap/test", requireCapability("inbox_ai"), connectionController.testImap);
+router.post("/mailboxes/:id/sync", requireCapability("inbox_ai"), connectionController.sync);
 router.put("/ai-settings", professionalController.saveAiSettings);
 router.post("/ai-settings/test", professionalController.testAiSettings);
 
@@ -110,6 +120,7 @@ router.post("/email-drafts", professionalController.createDraft);
 router.put("/email-drafts/:id", professionalController.updateDraft);
 router.delete("/email-drafts/:id", professionalController.deleteDraft);
 router.post("/email-drafts/:id/send", requireCapability("email_send"), professionalController.sendDraft);
+router.post("/email-drafts/:id/approve", requireCapability("email_send"), professionalController.approveDraft);
 router.get("/sent-emails", requireCapability("email_send"), professionalController.listSentEmails);
 
 // AI 收件箱：转化版模块。

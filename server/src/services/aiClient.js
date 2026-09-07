@@ -1,4 +1,6 @@
 import { professionalRepository } from "../repositories/professionalRepository.js";
+import { z } from "zod";
+import { codexBridge } from "./codexBridge.js";
 
 const providerDefaults = {
   openai: "https://api.openai.com/v1",
@@ -25,44 +27,23 @@ function extractJson(text) {
   return JSON.parse(candidate);
 }
 
-function normalizeLiteReport(payload, fallback) {
-  const checks = Array.isArray(payload.checks) ? payload.checks.slice(0, 3) : [];
-  if (checks.length !== 3) return fallback;
-  return {
-    ...fallback,
-    checks: checks.map((item, index) => ({
-      item: String(item.item || fallback.checks[index]?.item || "核查项"),
-      result: String(item.result || fallback.checks[index]?.result || "待人工复核"),
-      source: String(item.source || fallback.checks[index]?.source || "AI 生成")
-    })),
-    conclusion: String(payload.conclusion || fallback.conclusion),
-    degraded: false,
-    provider: payload.provider
-  };
+function normalizeLiteReport(payload) {
+  const parsed = z.object({ checks:z.array(z.object({item:z.string(),result:z.string(),source:z.string()})).length(3), conclusion:z.string() }).parse(payload);
+  return { type:"lite", ...parsed, checks:parsed.checks.map(c=>({...c,source:"AI辅助建议，未网页核验："+c.source})), degraded:false, mode:"ai_assessment" };
 }
-
-function normalizeDeepReport(payload, fallback) {
-  const dimensions = Array.isArray(payload.dimensions) ? payload.dimensions.slice(0, 5) : [];
-  if (dimensions.length !== 5) return fallback;
-  const qualityScore = Number(payload.qualityScore ?? fallback.qualityScore);
-  return {
-    ...fallback,
-    qualityScore: Number.isFinite(qualityScore) ? Math.max(0, Math.min(100, Math.round(qualityScore))) : fallback.qualityScore,
-    grade: ["A", "B", "C"].includes(payload.grade) ? payload.grade : fallback.grade,
-    riskFlags: Array.isArray(payload.riskFlags) ? payload.riskFlags.map(String) : fallback.riskFlags,
-    dimensions: dimensions.map((item, index) => ({
-      label: String(item.label || fallback.dimensions[index]?.label || "评分维度"),
-      weight: Number(item.weight || fallback.dimensions[index]?.weight || 20),
-      score: Number(item.score ?? fallback.dimensions[index]?.score ?? 0),
-      evidence: Array.isArray(item.evidence) ? item.evidence.map(String) : fallback.dimensions[index]?.evidence || []
-    })),
-    importRecords: payload.importRecords || fallback.importRecords,
-    decisionMaker: payload.decisionMaker || fallback.decisionMaker,
-    recommendations: Array.isArray(payload.recommendations) ? payload.recommendations.map(String) : fallback.recommendations,
-    sources: Array.isArray(payload.sources) ? payload.sources.map(String) : fallback.sources,
-    degraded: false,
-    provider: payload.provider
-  };
+function normalizeDeepReport(payload) {
+  const parsed = z.object({
+    qualityScore:z.number().min(0).max(100),grade:z.enum(["A","B","C"]),riskFlags:z.array(z.string()),
+    dimensions:z.array(z.object({label:z.string(),weight:z.number().positive(),score:z.number().nonnegative(),evidence:z.array(z.string())}).refine(d=>d.score<=d.weight)).length(5),
+    importRecords:z.object({last12Months:z.number().nonnegative(),avgOrderValue:z.string()}),decisionMaker:z.object({title:z.string(),channel:z.string()}),
+    recommendations:z.array(z.string()),sources:z.array(z.string())
+  }).parse(payload);
+  return {type:"deep",...parsed,degraded:false,mode:"ai_assessment",riskFlags:[...parsed.riskFlags,"AI辅助分析，采购规模、信用与负责人尚未独立核验"]};
+}
+function unavailable(type, input, reason) {
+  const base={type,company:input.company||"",degraded:true,mode:"unavailable",degradationReason:reason,ranAt:new Date().toISOString()};
+  if(type==="lite")return {...base,checks:["邮箱 / MX","企业注册信息","社媒活跃度"].map(item=>({item,result:"待人工核验",source:"未执行真实查询"})),conclusion:"服务不可用，未生成核验结论"};
+  return {...base,qualityScore:0,grade:"C",riskFlags:["未完成背调，不应据此评级或联系"],dimensions:["贸易活跃度","公司真实性","需求匹配度","信用风险","可触达性"].map(label=>({label,weight:20,score:0,evidence:["未核验"]})),importRecords:{last12Months:0,avgOrderValue:"未知"},decisionMaker:{title:"未知",channel:"未知"},recommendations:["连接AI服务并补充公开证据后重试"],sources:[]};
 }
 
 function buildPrompt(type, input) {
@@ -83,12 +64,14 @@ function buildPrompt(type, input) {
 要求：风险、采购规模、负责人不能凭空断言；证据不足时写“待人工复核”。`;
 }
 
-async function chatCompletion(settings, prompt) {
+async function chatCompletion(settings, prompt, systemPrompt = "你只输出合法 JSON，字段必须匹配用户要求。", signal) {
+  if (settings.provider === "codex") return codexBridge.generate(settings.user_id, systemPrompt, prompt, signal);
   const baseUrl = normalizeBaseUrl(settings);
   if (!baseUrl) throw new Error("AI Base URL 未配置");
   if (settings.provider !== "ollama" && !settings.api_key) throw new Error("AI API Key 未配置");
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000),
     headers: {
       "Content-Type": "application/json",
       ...(settings.api_key ? { Authorization: `Bearer ${settings.api_key}` } : {})
@@ -98,25 +81,32 @@ async function chatCompletion(settings, prompt) {
       temperature: Number(settings.temperature ?? 0.3),
       max_tokens: Number(settings.max_tokens ?? 4000),
       messages: [
-        { role: "system", content: "你只输出合法 JSON，字段必须匹配用户要求。" },
+        { role: "system", content: systemPrompt },
         { role: "user", content: prompt }
       ]
     })
   });
   if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`AI 调用失败：${response.status} ${body.slice(0, 200)}`);
+    await response.body?.cancel();
+    throw new Error(`AI 调用失败：${response.status}，请检查服务配置、权限及额度`);
   }
   const payload = await response.json();
   return payload.choices?.[0]?.message?.content || "";
 }
 
 export const aiClient = {
+  configured(userId) {
+    const settings = professionalRepository.getAiSettings(userId);
+    if (!settings) return false;
+    if (settings.provider === "codex") return codexBridge.status(userId).ready;
+    return Boolean(normalizeBaseUrl(settings) && (settings.provider === "ollama" || settings.api_key));
+  },
   async test(userId) {
     const settings = professionalRepository.getAiSettings(userId);
-    if (!settings || settings.provider === "codex") return { ok: true, status: "mock_connected", degraded: false };
+    if (!settings || !this.configured(userId)) return { ok: false, status: "not_configured", degraded: true, error: "当前AI或本机Codex桥接尚未配置完成" };
     try {
-      await chatCompletion(settings, "{\"ping\":\"请返回 {\\\"ok\\\":true}\"}");
+      const reply = await chatCompletion(settings, "{\"ping\":\"请返回 {\\\"ok\\\":true}\"}");
+      if (extractJson(reply).ok !== true) throw new Error("AI测试响应无效，不能确认连接成功");
       return { ok: true, status: "connected", degraded: false };
     } catch (error) {
       return { ok: false, status: "degraded_mock", degraded: true, error: error.message };
@@ -124,39 +114,25 @@ export const aiClient = {
   },
 
   // 通用对话：返回 { ok, text, degraded, reason }。产品知识库语境由调用方拼进 prompt。
-  async chat(userId, systemPrompt, userPrompt) {
+  async chat(userId, systemPrompt, userPrompt, options = {}) {
     const settings = professionalRepository.getAiSettings(userId);
-    if (!settings || settings.provider === "codex") {
-      return { ok: false, text: "", degraded: true, reason: "本机 Codex 模式下智能沟通使用内置策略模板生成。" };
+    if (!settings || !this.configured(userId)) {
+      return { ok: false, text: "", degraded: true, reason: "AI接口或本机Codex桥接未启用；本地模板不代表模型生成。" };
     }
     try {
-      const text = await chatCompletion(settings, `${systemPrompt}
-
-${userPrompt}`);
+      const text = await chatCompletion(settings, userPrompt, systemPrompt, options.signal);
       return { ok: Boolean(text && text.trim()), text, degraded: !text || !text.trim(), reason: text ? "" : "AI 返回为空" };
     } catch (error) {
       return { ok: false, text: "", degraded: true, reason: error.message };
     }
   },
 
-  async research(userId, type, input, fallback) {
-    const settings = professionalRepository.getAiSettings(userId);
-    if (!settings || settings.provider === "codex") {
-      return { ...fallback, degraded: false, provider: "codex", mode: "local_mock" };
-    }
+  async research(userId, type, input) {
+    const settings=professionalRepository.getAiSettings(userId);
+    if(!settings || !this.configured(userId))return unavailable(type,input,"未配置可执行的AI接口或本机Codex桥接");
     try {
-      const parsed = extractJson(await chatCompletion(settings, buildPrompt(type, input)));
-      const normalized = type === "lite"
-        ? normalizeLiteReport({ ...parsed, provider: settings.provider }, fallback)
-        : normalizeDeepReport({ ...parsed, provider: settings.provider }, fallback);
-      return { ...normalized, rawProvider: settings.provider };
-    } catch (error) {
-      return {
-        ...fallback,
-        degraded: true,
-        provider: settings.provider,
-        degradationReason: error.message
-      };
-    }
+      const parsed=extractJson(await chatCompletion(settings,buildPrompt(type,input)));
+      return {...(type==="lite"?normalizeLiteReport(parsed):normalizeDeepReport(parsed)),company:input.company||"",provider:settings.provider,ranAt:new Date().toISOString()};
+    } catch(error) { return unavailable(type,input,"AI调用失败或结果格式无效，请检查配置后重试"); }
   }
 };

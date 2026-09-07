@@ -99,7 +99,7 @@ export const guestTrialService = {
       ? db.prepare("SELECT * FROM guest_trials WHERE guest_id = ? AND user_id = ?").get(user.guest_id, user.id)
       : null;
     if (user.guest_id && !trial) throw Object.assign(new Error("体验账号不存在"), { status: 404 });
-    const used = Number(db.prepare("SELECT COALESCE(SUM(target_count), 0) AS used FROM tasks WHERE user_id = ?").get(user.id).used);
+    const used = Number(db.prepare("SELECT COALESCE(SUM(CASE WHEN status IN ('failed','partial','interrupted') AND execution_mode='agent' THEN verified_count ELSE target_count END), 0) AS used FROM tasks WHERE user_id = ?").get(user.id).used);
     // 旧免密入口的 allowance_total 单位是组，每组对应 20 家。
     const total = trial ? trial.total_quota : user.allowance_total * DEFAULT_QUOTA;
     return {
@@ -108,7 +108,8 @@ export const guestTrialService = {
       total_quota: total,
       used_quota: used,
       is_blocked: Boolean(trial?.is_blocked),
-      quota_unit: "customers"
+      quota_unit: "customers",
+      unlimited: user.access_mode === "licensed"
     };
   },
 
@@ -116,6 +117,7 @@ export const guestTrialService = {
     const quota = this.getQuota(user);
     if (!quota) return;
     if (quota.is_blocked) throw Object.assign(new Error("该设备已被限制使用"), { status: 403 });
+    if (quota.unlimited) return;
     if (quota.remaining_quota < count) {
       const message = quota.remaining_quota === 0
         ? "客户线索体验额度已用完，请提供体验编号给管理员加量"

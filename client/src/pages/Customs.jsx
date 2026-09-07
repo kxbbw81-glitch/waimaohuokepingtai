@@ -1,186 +1,59 @@
 import { useEffect, useState } from "react";
+import { Download, Upload, RefreshCw, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { request, getToken } from "../api.js";
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
-    reader.onerror = () => reject(reader.error || new Error("文件读取失败"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function fileTypeOf(fileName) {
-  const ext = fileName.split(".").pop()?.toLowerCase();
-  return ["csv", "tsv", "xlsx", "xls"].includes(ext) ? ext : "csv";
-}
-
-// 海关数据（增长版模块）：标准模板直读 + 行级校验 + 聚合筛选/优先买家排序。
-export function Customs({ plan, onError }) {
-  const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [imports, setImports] = useState([]);
-  const [error, setError] = useState("");
-  const [filterCountry, setFilterCountry] = useState("");
-  const [filterKeyword, setFilterKeyword] = useState("");
-  const [sortBy, setSortBy] = useState("matchScore");
-  const quotas = plan?.quotas || {};
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  const monthStartStr = monthStart.toISOString().slice(0, 10);
-  const usedThisMonth = imports
-    .filter((item) => String(item.createdAt).slice(0, 10) >= monthStartStr)
-    .reduce((sum, item) => sum + Number(item.rowCount || 0), 0);
-
-  async function loadImports() {
-    try {
-      const data = await request("/customs/imports");
-      setImports(data.imports || []);
-    } catch {
-      setImports([]);
-    }
+const toBase64 = file => new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("文件读取失败"));reader.readAsDataURL(file);});
+export function Customs({plan,onError}) {
+  const [file,setFile]=useState(null), [imports,setImports]=useState([]), [result,setResult]=useState(null);
+  const [country,setCountry]=useState(""), [keyword,setKeyword]=useState(""), [sort,setSort]=useState("matchScore");
+  const [busy,setBusy]=useState(false), [error,setError]=useState(""), [page,setPage]=useState(0);
+  const can=plan?.isAdmin||plan?.features?.customs_import;
+  const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
+  const used=imports.filter(i=>new Date(i.createdAt)>=month).reduce((n,i)=>n+i.rowCount,0);
+  async function load(){const data=await request("/customs/imports");setImports(data.imports);}
+  useEffect(()=>{if(can)load().catch(e=>setError(e.message));},[can]);
+  function failure(e){setError(e.message);onError?.(e);}
+  async function openBatch(item){
+    setBusy(true);setError("");
+    try{const data=await request(`/customs/imports/${item.id}/records`);setResult({import:item,records:data.records});setCountry("");setKeyword("");setPage(0);}
+    catch(e){failure(e);}finally{setBusy(false);}
   }
-
-  useEffect(() => { loadImports(); }, []);
-
-  async function downloadTemplate() {
-    setError("");
+  async function upload(){
+    setBusy(true);setError("");
     try {
-      const response = await fetch("/api/customs/template", { headers: { Authorization: `Bearer ${getToken()}` } });
-      if (!response.ok) throw new Error("模板下载失败");
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "海关数据导入模板.xlsx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message);
-      onError?.(err);
-    }
+      if(!file)throw new Error("请选择文件");if(file.size>8*1024*1024)throw new Error("文件不能超过8MB");
+      const data=await request("/customs/imports",{method:"POST",body:{fileName:file.name,fileBase64:await toBase64(file)}});
+      setResult(data);setCountry("");setKeyword("");setPage(0);await load();
+    }catch(e){failure(e);}finally{setBusy(false);}
   }
-
-  async function submitImport() {
-    if (!file) return;
-    setLoading(true);
-    setError("");
-    try {
-      const fileBase64 = await fileToBase64(file);
-      const data = await request("/customs/imports", {
-        method: "POST",
-        body: { fileName: file.name, fileType: fileTypeOf(file.name), fileBase64 }
-      });
-      setResult(data);
-      loadImports();
-    } catch (err) {
-      setError(err.message);
-      onError?.(err);
-    } finally {
-      setLoading(false);
-    }
+  async function template(){
+    try{const response=await fetch("/api/customs/template",{headers:{Authorization:`Bearer ${getToken()}`}});
+      if(!response.ok)throw new Error("模板下载失败，请检查套餐权限");
+      const url=URL.createObjectURL(await response.blob()),a=document.createElement("a");a.href=url;a.download="海关数据导入模板.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){failure(e);}
   }
-
-  const records = (result?.records || [])
-    .filter((record) => !filterCountry.trim() || String(record.country).toLowerCase().includes(filterCountry.trim().toLowerCase()))
-    .filter((record) => !filterKeyword.trim() || `${record.productName} ${record.importerName} ${record.hsCode || ""}`.toLowerCase().includes(filterKeyword.trim().toLowerCase()))
-    .sort((a, b) => (sortBy === "matchScore" ? b.matchScore - a.matchScore : b.transactionCount - a.transactionCount));
-  const fields = result?.import?.recognizedFields || {};
-
-  return (
-    <section className="view">
-      <div className="viewHeading">
-        <div><p className="eyebrow">CUSTOMS DATA · 增长版模块</p><h2>海关数据导入筛选</h2><p>推荐使用平台标准模板填写后导入：固定 6 列表头直读，无需识别、不消耗额外额度；其他格式按中英文表头自动匹配。</p></div>
-      </div>
-
-      <div className="usageStrip">
-        {quotas.customsRecordsPerMonth === 0 ? (
-          <span className="usageChip isLockedChip">🔒 海关数据 <b>增长版模块 · 能力预览</b></span>
-        ) : quotas.customsRecordsPerMonth === null || quotas.customsRecordsPerMonth === undefined ? (
-          <span className="usageChip">本月已导入 <b>{usedThisMonth} 条 · 不限量</b></span>
-        ) : (
-          <span className="usageChip">本月已导入 <b>{usedThisMonth} / {quotas.customsRecordsPerMonth} 条</b></span>
-        )}
-        <span className="usageChip">标准模板 <b style={{ cursor: "pointer", textDecoration: "underline" }} onClick={downloadTemplate}>点击下载</b></span>
-      </div>
-
-      <section className="modulePanel">
-        <div className="panelBody">
-          <div className="exportGrid">
-            <div className="exportCard">
-              <strong>① 导入海关文件</strong>
-              <small>
-                方式一（推荐）：<b>下载标准模板</b> → 按固定 6 列填写（进口商名称/国家或地区/产品名称/HS编码/交易日期/交易数量）→ 直接导入，表头直读零匹配。<br />
-                方式二：其他 CSV/TSV/Excel 按中英文表头自动匹配（可能出现字段识别不准）。
-              </small>
-              <label className="fileDrop">
-                <input type="file" accept=".csv,.tsv,.xlsx,.xls" onChange={(event) => setFile(event.target.files?.[0] || null)} />
-                <strong>{file?.name || "选择 CSV、TSV 或 Excel 文件"}</strong>
-                <span>导入后先展示识别与校验结果，不会直接写入客户台账。</span>
-              </label>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="go" type="button" onClick={downloadTemplate}>下载标准模板</button>
-                <button className="go" type="button" disabled={!file || loading} onClick={submitImport} style={file && !loading ? {} : { opacity: 0.5 }}>{loading ? "正在导入" : "开始导入"}</button>
-              </div>
-            </div>
-            <div className="exportCard">
-              <strong>② 聚合筛选</strong>
-              <small>导入后按国家、品类、HS 编码过滤记录，定位目标进口商。</small>
-              <input placeholder="国家筛选（如 Netherlands）" value={filterCountry} onChange={(e) => setFilterCountry(e.target.value)} disabled={!records.length} />
-              <input placeholder="产品 / 公司 / HS 编码" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} disabled={!records.length} />
-            </div>
-            <div className="exportCard">
-              <strong>③ 优先买家判断</strong>
-              <small>按匹配分或交易数量排序，优先联系高分买家；匹配分综合字段完整度与交易规模计算。</small>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} disabled={!records.length}>
-                <option value="matchScore">按匹配分排序</option>
-                <option value="transactionCount">按交易数量排序</option>
-              </select>
-            </div>
-          </div>
-          {error && <p className="formError">{error}</p>}
-
-          {result && (
-            <div className="gateRow unlocked" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-              <span>
-                <b>导入完成</b>：{result.usedTemplate ? "✅ 标准模板直读（无需识别）" : "已按中英文表头自动匹配字段"} · 成功 {result.records.length} 条
-                {result.skippedRows ? ` · 跳过空行 ${result.skippedRows} 条` : ""}
-                {Object.keys(fields).length ? ` · 字段映射：${Object.entries(fields).map(([key, value]) => `${key}←${value}`).join("、")}` : ""}
-              </span>
-              {result.rowErrors?.length > 0 && (
-                <div style={{ fontSize: 11.5, lineHeight: 1.8, color: "#8a5a12" }}>
-                  <b>行级校验提示（前 {Math.min(20, result.rowErrors.length)} 条）：</b>
-                  <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                    {result.rowErrors.map((rowError, index) => <li key={index}>第 {rowError.row} 行：{rowError.message}</li>)}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          {records.length > 0 && (
-            <table className="leadTable" style={{ marginTop: 14 }}>
-              <thead><tr><th>进口商</th><th>国家</th><th>产品</th><th>HS 编码</th><th>交易日期</th><th>次数</th><th>匹配分</th></tr></thead>
-              <tbody>
-                {records.slice(0, 20).map((record) => (
-                  <tr key={record.id}>
-                    <td>{record.importerName}</td>
-                    <td>{record.country}</td>
-                    <td>{record.productName}</td>
-                    <td>{record.hsCode || "-"}</td>
-                    <td>{record.transactionDate || "-"}</td>
-                    <td>{record.transactionCount}</td>
-                    <td><span className={`score ${Number(record.matchScore) >= 80 ? "a" : "b"}`}>{record.matchScore}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </section>
-    </section>
-  );
+  async function remove(item){
+    if(!window.confirm(`删除导入批次“${item.fileName}”？已加入台账的客户不会被删除。`))return;
+    setBusy(true);
+    try{await request(`/customs/imports/${item.id}`,{method:"DELETE"});if(result?.import.id===item.id)setResult(null);await load();}catch(e){failure(e);}finally{setBusy(false);}
+  }
+  const records=(result?.records||[]).filter(r=>(!country||r.country.toLowerCase().includes(country.toLowerCase()))&&
+    (!keyword||[r.importerName,r.productName,r.hsCode].join(" ").toLowerCase().includes(keyword.toLowerCase())))
+    .sort((a,b)=>Number(b[sort])-Number(a[sort]));
+  const pages=Math.max(1,Math.ceil(records.length/20)),current=Math.min(page,pages-1);
+  if(!can)return <section className="emptyState"><h2>海关数据</h2><p>需增长版授权后导入与筛选。</p></section>;
+  return <section className="view"><div className="viewHeading"><div><h2>海关数据导入筛选</h2><p>导入后核对交易记录，再选择需要纳入台账的客户。</p></div><button className="secondaryButton adminAction" onClick={template}><Download size={16}/>下载标准模板</button></div>
+    <div className="usageStrip"><span className="usageChip">本月已导入 <b>{used} / {plan?.quotas?.customsRecordsPerMonth??"不限"} 条</b></span></div>
+    {error&&<p role="alert" className="formError">{error}</p>}
+    <section className="modulePanel"><div className="panelBody">
+      <div className="adminToolbar"><label className="fileDrop"><input type="file" accept=".csv,.tsv,.xlsx,.xls" disabled={busy} onChange={e=>setFile(e.target.files?.[0]||null)}/><span>{file?.name||"选择 CSV、TSV 或 Excel 文件"}</span></label><button className="primaryButton adminAction" disabled={busy||!file} onClick={upload}><Upload size={16}/>{busy?"处理中":"开始导入"}</button></div>
+      <h3>导入历史</h3><div className="adminToolbar"><select aria-label="导入历史" value={result?.import.id||""} disabled={busy} onChange={e=>{const item=imports.find(i=>i.id===e.target.value);if(item)openBatch(item);}}><option value="">选择导入批次</option>{imports.map(i=><option key={i.id} value={i.id}>{i.fileName} · {i.rowCount} 条 · {i.createdAt.slice(0,10)}</option>)}</select><button className="iconButton" title="刷新批次" aria-label="刷新批次" onClick={()=>load().catch(failure)}><RefreshCw size={16}/></button>{result&&<button className="iconButton" title="删除批次" aria-label="删除批次" disabled={busy} onClick={()=>remove(result.import)}><Trash2 size={16}/></button>}</div>
+      {!imports.length&&<p>暂无导入记录。</p>}
+      {result&&<><p className="saveToast">{result.import.fileName} · {result.records.length} 条{result.usedTemplate?" · 标准模板直读":""}</p>
+        {!!result.rowErrors?.length&&<ul>{result.rowErrors.map((e,i)=><li key={i}>第 {e.row} 行：{e.message}</li>)}</ul>}
+        <div className="adminToolbar"><input aria-label="国家筛选" placeholder="国家筛选（如 Netherlands）" value={country} onChange={e=>{setCountry(e.target.value);setPage(0);}}/><input aria-label="产品筛选" placeholder="产品 / 公司 / HS 编码" value={keyword} onChange={e=>{setKeyword(e.target.value);setPage(0);}}/><select aria-label="排序" value={sort} onChange={e=>setSort(e.target.value)}><option value="matchScore">按匹配分排序</option><option value="transactionCount">按交易数量排序</option></select><button className="secondaryButton" onClick={()=>{setCountry("");setKeyword("");setPage(0);}}>清空筛选</button></div>
+        <div className="adminDataScroll"><table className="leadTable"><thead><tr><th>进口商</th><th>国家</th><th>产品</th><th>HS编码</th><th>交易日期</th><th>交易数量</th><th>匹配分</th></tr></thead><tbody>{records.slice(current*20,(current+1)*20).map(r=><tr key={r.id}><td>{r.importerName}</td><td>{r.country}</td><td>{r.productName}</td><td>{r.hsCode||"-"}</td><td>{r.transactionDate||"-"}</td><td>{r.transactionCount}</td><td>{r.matchScore}</td></tr>)}</tbody></table></div>
+        {!records.length&&<p>没有匹配记录，请调整或清空筛选条件。</p>}<div className="adminPager"><span>{records.length} 条 · 第 {current+1}/{pages} 页</span><button className="iconButton" title="上一页" aria-label="上一页海关" disabled={!current} onClick={()=>setPage(current-1)}><ChevronLeft size={16}/></button><button className="iconButton" title="下一页" aria-label="下一页海关" disabled={current>=pages-1} onClick={()=>setPage(current+1)}><ChevronRight size={16}/></button></div>
+      </>}
+    </div></section></section>;
 }

@@ -16,6 +16,10 @@ const receiptSchema = z.object({
 });
 
 export const adminController = {
+  setAccess(req, res) {
+    const input = z.object({ mode: z.enum(["trial", "licensed"]), note: z.string().trim().min(2).max(500), requestId: z.string().uuid() }).parse(req.body);
+    ok(res, { user: adminService.setAccess(req.auth.id, req.params.id, input) });
+  },
   overview(req, res) {
     ok(res, adminService.overview());
   },

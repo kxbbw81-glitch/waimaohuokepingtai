@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import XLSX from "xlsx";
 
@@ -13,7 +12,7 @@ const FIELD_ALIASES = {
   productName: ["productname", "product", "goodsdescription", "description", "itemdescription", "commodity", "产品名称", "产品", "商品描述", "货物描述", "品名"],
   hsCode: ["hscode", "hs", "tariffcode", "税号", "hs编码", "海关编码"],
   transactionDate: ["transactiondate", "shipmentdate", "date", "arrivaldate", "交易日期", "出运日期", "日期", "提单日期"],
-  transactionCount: ["transactioncount", "count", "quantity", "qty", "records", "交易次数", "记录数", "数量", "票数"]
+  transactionCount: ["transactioncount", "count", "quantity", "qty", "records", "交易次数", "交易数量", "记录数", "数量", "票数"]
 };
 
 function normalizeHeader(value) {
@@ -23,41 +22,6 @@ function normalizeHeader(value) {
     .replace(/[\s_\-./()（）:：#]+/g, "");
 }
 
-function stripBom(text) {
-  return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
-}
-
-function parseDelimitedLine(line, delimiter) {
-  const cells = [];
-  let cell = "";
-  let quoted = false;
-
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    const next = line[index + 1];
-    if (char === "\"" && quoted && next === "\"") {
-      cell += "\"";
-      index += 1;
-    } else if (char === "\"") {
-      quoted = !quoted;
-    } else if (char === delimiter && !quoted) {
-      cells.push(cell.trim());
-      cell = "";
-    } else {
-      cell += char;
-    }
-  }
-  cells.push(cell.trim());
-  return cells;
-}
-
-function parseDelimited(text, delimiter) {
-  return stripBom(text)
-    .split(/\r?\n/)
-    .filter((line) => line.trim())
-    .map((line) => parseDelimitedLine(line, delimiter));
-}
-
 function inferFileType(input = {}) {
   if (input.fileType) return input.fileType;
   const ext = path.extname(input.fileName || input.filePath || "").toLowerCase().replace(".", "");
@@ -65,29 +29,20 @@ function inferFileType(input = {}) {
 }
 
 function readBuffer(input = {}) {
-  if (input.fileBase64) {
-    const cleanBase64 = String(input.fileBase64).replace(/^data:.*?;base64,/, "");
-    return Buffer.from(cleanBase64, "base64");
-  }
-  if (input.filePath) {
-    const resolved = path.resolve(input.filePath);
-    if (!fs.existsSync(resolved)) throw Object.assign(new Error("海关文件不存在"), { status: 400 });
-    if (!fs.statSync(resolved).isFile()) throw Object.assign(new Error("海关文件路径不是文件"), { status: 400 });
-    return fs.readFileSync(resolved);
-  }
-  return null;
+  if (input.filePath) throw Object.assign(new Error("不能读取服务器文件路径，请上传文件"), {status:400});
+  if (!input.fileBase64) return null;
+  const buffer=Buffer.from(String(input.fileBase64).replace(/^data:.*?;base64,/,""),"base64");
+  if(buffer.length>8*1024*1024)throw Object.assign(new Error("文件不能超过8MB"),{status:400});
+  return buffer;
 }
-
-function sheetRowsFromBuffer(buffer, fileType) {
+function sheetRowsFromBuffer(buffer,fileType) {
   if (!buffer) return null;
-  if (fileType === "csv" || fileType === "tsv") {
-    return parseDelimited(buffer.toString("utf8"), fileType === "tsv" ? "\t" : ",");
-  }
-
-  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-  if (!firstSheet) return [];
-  return XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "", raw: false });
+  const isText = fileType === "csv" || fileType === "tsv";
+  const options={type:isText ? "string" : "buffer",cellDates:false,raw:true};
+  if(fileType==="tsv")options.FS="\t";
+  const wb=XLSX.read(isText ? buffer.toString("utf8").replace(/^\uFEFF/, "") : buffer,options);
+  const sheet=wb.Sheets[wb.SheetNames[0]];
+  return sheet?XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false,blankrows:true}):[];
 }
 
 function findHeaderRow(rows) {
@@ -156,29 +111,30 @@ export function parseCustomsFile(input = {}) {
   const normalized = headers.map(normalizeHeader);
   const { columns, recognizedFields } = detectColumns(headers);
   const usedTemplate = TEMPLATE_HEADERS.every((header) => normalized.includes(normalizeHeader(header)));
-  if (!columns.importerName && !columns.productName) {
+  if (columns.importerName === undefined) {
     throw Object.assign(new Error("未识别到进口商或产品字段：推荐下载《海关数据导入模板》按模板列填写后导入，或使用中英文标准表头"), { status: 400, data: { usedTemplate: false } });
   }
 
-  const dataRows = rows
-    .slice(headerIndex + 1)
-    .filter((row) => row.some((cellValue) => String(cellValue || "").trim()))
-    .slice(0, MAX_ROWS);
+  const dataRows = rows.slice(headerIndex+1).map((row,index)=>({row,rowNumber:headerIndex+index+2}))
+    .filter(({row})=>row.some(value=>String(value??"").trim()));
+  if(dataRows.length>MAX_ROWS)throw Object.assign(new Error(`文件超过单次解析上限 ${MAX_ROWS} 行，请分文件导入；未截断或导入任何记录`),{status:400});
 
   const records = [];
   const rowErrors = [];
   let skipped = 0;
-  dataRows.forEach((row, index) => {
-    const rowNumber = headerIndex + index + 2;
+  dataRows.forEach(({row, rowNumber}) => {
     const importer = cell(row, columns, "importerName");
-    if (!importer) {
+    if (!importer || !cell(row, columns, "productName")) {
       skipped += 1;
-      if (rowErrors.length < 20) rowErrors.push({ row: rowNumber, level: "skipped", message: "进口商名称为空，该行已跳过" });
+      if (rowErrors.length < 20) rowErrors.push({ row: rowNumber, level: "skipped", message: "进口商名称或产品为空，该行已跳过" });
       return;
     }
     const record = normalizeRecord(row, columns);
     const dateValue = cell(row, columns, "transactionDate");
-    if (dateValue && !/^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/.test(dateValue) && rowErrors.length < 20) {
+    const dateMatch=dateValue.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?$/);
+    const parsedDate=dateMatch?new Date(Date.UTC(+dateMatch[1],+dateMatch[2]-1,+dateMatch[3])):null;
+    const validDate=dateMatch&&parsedDate.getUTCFullYear()===+dateMatch[1]&&parsedDate.getUTCMonth()===+dateMatch[2]-1&&parsedDate.getUTCDate()===+dateMatch[3];
+    if (dateValue && !validDate && rowErrors.length < 20) {
       rowErrors.push({ row: rowNumber, level: "warning", message: `交易日期建议 YYYY-MM-DD 格式（当前：${dateValue}），已按原文保留` });
     }
     records.push(record);

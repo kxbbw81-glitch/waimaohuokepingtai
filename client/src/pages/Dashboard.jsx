@@ -17,6 +17,7 @@ export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], 
   const isAdmin = plan?.isAdmin;
   const maxBatch = quotas.maxBatchSize || 20;
   const progressTasks = tasks.slice(0, 6);
+  const activeCount = tasks.filter(item => isActiveTask(item.status)).length;
 
   useEffect(() => {
     request("/research/usage").then(setResearchUsage).catch(() => setResearchUsage(null));
@@ -77,8 +78,8 @@ export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], 
             <div className="qcHead"><strong>{plan?.name || "探客版"}{isAdmin ? " · 管理员" : ""}</strong><span>¥{plan?.price ?? 299} / 买断</span></div>
             <p className="qcTagline">{plan?.tagline}</p>
             <QuotaRow label="客户台账" used={board.customers.total} total={quotas.customerLedgerLimit} />
-            <QuotaRow label="本月海关数据（条）" used={null} total={quotas.customsRecordsPerMonth} />
-            <QuotaRow label="今日发信量（封）" used={null} total={quotas.dailySendLimit} />
+            <QuotaRow label="本月海关数据（条）" used={board.usage?.customsThisMonth ?? 0} total={quotas.customsRecordsPerMonth} />
+            <QuotaRow label="今日发信量（封）" used={board.usage?.sentToday ?? 0} total={quotas.dailySendLimit} />
             <QuotaRow
               label="轻量背调（次/月）"
               used={researchUsage ? researchUsage.liteUsed : 0}
@@ -95,8 +96,8 @@ export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], 
       </div>
 
       <section className="metricStrip metricFive" aria-label="工作台核心指标">
-        <article><span>开发任务</span><strong>{tasks.length}</strong><small>{tasks.some(isActiveTask) ? `${tasks.filter(isActiveTask).length} 组正在后台运行` : "暂无运行中的任务"}</small></article>
-        <article><span>真实客户</span><strong>{board.customers.total}</strong><small>客户台账已核验买家</small></article>
+        <article><span>开发任务</span><strong>{tasks.length}</strong><small>{activeCount ? `${activeCount} 组正在后台运行` : "暂无运行中的任务"}</small></article>
+        <article><span>真实客户</span><strong>{board.customers.total}</strong><small>不含历史样例，联系前需复核</small></article>
         <article><span>高匹配</span><strong>{board.customers.highMatch}</strong><small>匹配分 ≥ 80，优先跟进</small></article>
         <article><span>证据可联系</span><strong>{board.customers.contactable}</strong><small>有公开联系方式或核验入口</small></article>
         <article><span>开发信草稿</span><strong>{board.drafts.pending}</strong><small>待人工确认发送</small></article>
@@ -115,15 +116,15 @@ export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], 
 
         <section className="modulePanel">
           <div className="panelHead">
-            <div><p className="eyebrow">SERVER AGENT</p><h2>进行中任务</h2></div>
+            <div><p className="eyebrow">SERVER AGENT</p><h2>最近任务与进度</h2></div>
             <span className="panelStatus">并发上限 {quotas.concurrentTasks ?? 1} 组</span>
           </div>
           <div className="progressCardGrid">
             {progressTasks.length ? progressTasks.map((item, index) => {
               const base = item.targetCount || item.requestedLeads || maxBatch;
               const groupTotal = Math.max(1, Math.ceil(base / 20));
-              const currentGroup = Math.min(groupTotal, Math.floor((item.verifiedCount || 0) / 20) + 1);
-              const inGroup = item.status === "completed" ? 20 : (item.verifiedCount || 0) % 20;
+              const currentGroup = item.currentGroup || 1;
+              const inGroup = item.groupVerifiedCount || 0;
               const progress = Math.min(100, ((item.verifiedCount || 0) / base) * 100);
               return (
                 <article className="progressCard" key={item.id}>
@@ -140,8 +141,8 @@ export function Dashboard({ session, plan, guestQuota = null, task, tasks = [], 
                     <div><dt>获客 skill</dt><dd>{item.acquisitionSkillName || "默认"}</dd></div>
                   </dl>
                   <footer>
-                    {item.status === "completed" && <button className="textButton" onClick={() => onSelectTask(item.id)} type="button">查看结果</button>}
-                    {isActiveTask(item.status) && <button className="textButton mutedAction" onClick={() => onCancelTask(item.id)} type="button">取消</button>}
+                    {!isActiveTask(item.status) && <button className="textButton" onClick={() => onSelectTask(item.id)} type="button">查看结果</button>}
+                    {isActiveTask(item.status) && <button className="textButton mutedAction" onClick={() => onCancelTask(item.id).catch(onError)} type="button">取消</button>}
                   </footer>
                 </article>
               );

@@ -1,216 +1,116 @@
+import { randomUUID } from "node:crypto";
 import { leadRepository } from "../repositories/leadRepository.js";
-import { randomInt } from "node:crypto";
 import { professionalRepository } from "../repositories/professionalRepository.js";
 import { taskRepository } from "../repositories/taskRepository.js";
 import { userRepository } from "../repositories/userRepository.js";
 import { id } from "../utils/ids.js";
 import { acquisitionSkillService } from "./acquisitionSkillService.js";
 import { mapLead, mapTask, mapUser } from "./mapper.js";
-import { planQuotas, requiredPlanFor, FEATURES } from "./planService.js";
+import { planQuotas, getPlan } from "./planService.js";
 import { guestTrialService } from "./guestTrialService.js";
+import { researchAgentClient } from "./researchAgentClient.js";
 import { db } from "../db.js";
 
-const companies = ["Atlas Industrial Supply", "Nordic Motion Components", "Gulf Process Equipment", "Meridian Hose Trading", "Apex Factory Solutions", "Harborline Engineering", "Kinetic Parts Group", "Union Fluid Systems", "Crescent Technical Imports", "PrimeSource Manufacturing", "BlueGate Distributors", "Omega Maintenance Hub", "Frontier Buyer Services", "Riviera Procurement", "Continental Plant Care", "Summit Machinery Parts", "TrueNorth Workshop", "Metroline Industrial", "Pacific Applied Systems", "Vector MRO"];
-
-function localDate(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+const active = new Map();
+function plusLocalDays(days) { const d=new Date();d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function upgrade(message, requiredPlan="growth") { return Object.assign(new Error(message),{status:403,code:"UPGRADE_REQUIRED",data:{feature:"task_create",requiredPlan,requiredPlanName:getPlan(requiredPlan).name}}); }
+function update(task,status,label,extra={}) {
+  return taskRepository.updateStatus(task.id,{status,stageLabel:label,statusText:label,verifiedCount:task.verified_count,
+    candidateCount:task.candidate_count,queuePosition:null,currentCompany:label,updatedAt:new Date().toISOString(),...extra});
 }
-
-function plusLocalDays(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return localDate(date);
-}
-
-function upgradeError(featureKey, message) {
-  const required = requiredPlanFor(featureKey);
-  return Object.assign(new Error(message || `${required.name}功能：${FEATURES[featureKey]?.label || featureKey}，请升级套餐后使用`), {
-    status: 403,
-    code: "UPGRADE_REQUIRED",
-    data: { feature: featureKey, requiredPlan: required.key, requiredPlanName: required.name, requiredPlanPrice: required.price }
-  });
-}
-
-function stageFor(status) {
-  const map = {
-    queued: ["正在排队", "排队中"],
-    researching: ["检索公开网页", "检索公开网页"],
-    verifying: ["核验企业与证据", "核验中"],
-    writing: ["生成个性化开发信", "生成开发信"],
-    completed: ["客户开发完成", "已完成 20 家"],
-    cancelled: ["任务已取消", "已取消"]
-  };
-  return map[status];
-}
-
-function inferStatus(createdAt, currentStatus) {
-  if (currentStatus === "cancelled") return currentStatus;
-  const seconds = (Date.now() - new Date(createdAt).getTime()) / 1000;
-  if (seconds < 4) return "queued";
-  if (seconds < 8) return "researching";
-  if (seconds < 12) return "verifying";
-  if (seconds < 16) return "writing";
-  return "completed";
-}
-
-function newCustomerCode(used) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code;
-  do {
-    code = "CUS-" + Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
-  } while (used.has(code));
-  used.add(code);
-  return code;
-}
-
-function buildLeads(task) {
-  // 任务按 20 家/组分批推进，组数 = ceil(目标/20)，上限由套餐决定。
-  // 客户线索只保留 20 家真实样例，不生成 "Sourcing Partner N" 之类凑数数据。
-  const count = Math.max(1, Math.min(20, Number(task.target_count || task.requested_leads || 20)));
-  const usedCodes = new Set(leadRepository.allCustomerCodes());
-  return companies.slice(0, count).map((company, index) => ({
-    id: id("lead"),
-    taskId: task.id,
-    company,
-    customerCode: newCustomerCode(usedCodes),
-    country: task.market,
-    city: ["Dubai", "Berlin", "Rotterdam", "Toronto", "Singapore"][index % 5],
-    website: `https://example.com/${company.toLowerCase().replaceAll(" ", "-")}`,
-    products: `${task.product}, industrial spare parts, maintenance procurement`,
-    fitScore: 86 - (index % 8),
-    confidenceScore: 82 - (index % 6),
-    evidence: [
-      `公开页面显示其采购或分销范围包含 ${task.product} 相关品类。`,
-      `客户类型按“${task.customer_type || "进口商 / 分销商"}”筛选，研究模式为 ${task.research_mode || "standard"}。`,
-      `获客 skill：${task.acquisition_skill_name || "WebSearch 买家搜索"}；如手动输入条件与 skill 默认规则相悖，以手动输入条件为准。`,
-      "官网存在联系方式、行业说明和企业服务页面，可作为人工核验入口。"
-    ],
-    riskFlags: index % 5 === 0 ? ["需人工确认进口资质"] : [],
-    personalizationHook: `可围绕其 ${task.market} 市场的维护备件供应场景切入，强调稳定供货和技术资料响应。`,
-    outreachSubject: `Supply option for ${task.product} in ${task.market}`,
-    outreachBody: `Hi ${company} team,\n\nI noticed your public website shows activity around industrial supply and maintenance procurement in ${task.market}. We support buyers sourcing ${task.product} with stable documentation, sample handling, and flexible export packaging.\n\nWould it be useful if I send a short spec sheet and pricing reference for your review?\n\nBest regards,\nSales Team`,
-    createdAt: new Date(Date.now() + index * 1000).toISOString()
-  }));
-}
-
 export const taskService = {
   getSession(auth) {
-    const user = userRepository.findById(auth.id);
-    const tasks = taskRepository.listByUser(auth.id, auth.role);
-    const refreshedTasks = tasks.map((task) => this.getTask(auth, task.id));
-    const currentTask = refreshedTasks[0] || null;
-    const session = mapUser(user);
-    return {
-      user: mapUser(user),
-      session,
-      tasks: refreshedTasks.map(({ leads, ...task }) => task),
-      currentTask,
-      acquisitionSkills: acquisitionSkillService.listForUser(auth),
-      guestTrial: guestTrialService.getQuota(user)
-    };
+    const user=userRepository.findById(auth.id);
+    const tasks=taskRepository.listByUser(auth.id,auth.role).map(t=>this.getTask(auth,t.id));
+    return {user:mapUser(user),session:mapUser(user),tasks:tasks.map(({leads,...t})=>t),currentTask:tasks[0]||null,
+      acquisitionSkills:acquisitionSkillService.listForUser(auth),guestTrial:guestTrialService.getQuota(user)};
   },
-  createTask(auth, input) {
-    const user = userRepository.findById(auth.id);
-    const quotas = planQuotas(user);
-
-    const targetCount = Math.min(Math.max(1, Number(input.targetCount) || 20), quotas.maxBatchSize);
-    const acquisitionSkill = acquisitionSkillService.resolve(input.acquisitionSkillId);
-    // 额度校验与任务入库属于同一事务，防止并发超额或失败误扣。
+  createTask(auth,input) {
+    const user=userRepository.findById(auth.id), quotas=planQuotas(user);
+    const targetCount=Math.min(Math.max(1,Number(input.targetCount)||20),quotas.maxBatchSize);
+    const skill=acquisitionSkillService.resolve(input.acquisitionSkillId);
+    if(user.role!=="admin" && skill && getPlan(skill.minPlan).rank>getPlan(user.plan).rank) throw upgrade("当前套餐不能使用所选获客Skill",skill.minPlan);
+    if(input.acquisitionSkillId && skill?.id!==input.acquisitionSkillId) throw Object.assign(new Error("所选Skill已停用或不存在"),{status:400});
+    if(!researchAgentClient.configured(user.id)) throw Object.assign(new Error("真实获客尚未配置，请在企业与AI设置中启用搜索服务和模型；本次未扣额度"),{status:503,code:"AGENT_NOT_CONFIGURED"});
     db.exec("BEGIN IMMEDIATE");
     let task;
     try {
-      guestTrialService.assertQuota(user, targetCount);
-      const activeCount = userRepository.countActiveTasks(user.id);
-      if (activeCount >= quotas.concurrentTasks) {
-        throw upgradeError("task_create", `当前套餐最多同时运行 ${quotas.concurrentTasks} 组任务，已有 ${activeCount} 组进行中。`);
+      guestTrialService.assertQuota(user,targetCount);
+      if(userRepository.countActiveTasks(user.id)>=quotas.concurrentTasks) throw upgrade(`当前套餐最多同时运行 ${quotas.concurrentTasks} 组任务`);
+      const now=new Date().toISOString();
+      task=taskRepository.create({id:id("task"),userId:user.id,product:input.product,market:input.market,customerType:input.customerType||"进口商 / 分销商",
+        targetCount,researchMode:input.researchMode||"standard",acquisitionSkillId:skill?.id||"",acquisitionSkillName:skill?.name||"公开买家研究",
+        excludeConditions:input.excludeConditions||"",website:input.website||"",notes:input.notes||"",status:"queued",stageLabel:"等待Agent",statusText:"等待Agent",
+        verifiedCount:0,candidateCount:0,queuePosition:1,currentCompany:"等待真实研究",requestedLeads:targetCount,createdAt:now,updatedAt:now});
+      db.prepare("UPDATE tasks SET execution_mode='agent' WHERE id=?").run(task.id);
+      if(user.role!=="admin")userRepository.useAllowance(user.id);
+      guestTrialService.syncQuota(user);db.exec("COMMIT");
+    }catch(error){db.exec("ROLLBACK");throw error;}
+    return this.getTask(auth,task.id);
+  },
+  getTask(auth,taskId) {
+    const task=taskRepository.findById(taskId);
+    if(!task)throw Object.assign(new Error("任务不存在"),{status:404});
+    if(auth.role!=="admin"&&task.user_id!==auth.id)throw Object.assign(new Error("无权查看该任务"),{status:403});
+    const ledger=professionalRepository.listCustomers(task.user_id);
+    const leads=leadRepository.listByTask(task.id).map(row=>({...mapLead(row),isDemo:task.execution_mode!=="agent",
+      inLedger:ledger.some(c=>c.customer_code===row.customer_code||c.company.toLowerCase()===row.company.toLowerCase())}));
+    const view=mapTask(task,leads);
+    if(task.execution_mode!=="agent") return {...view,verifiedCount:0,status:"legacy_demo",stageLabel:"历史演示数据",statusText:"历史样例 · 未真实核验",degraded:true};
+    return view;
+  },
+  cancelTask(auth,taskId) {
+    this.getTask(auth,taskId);const task=taskRepository.findById(taskId);
+    if(!["queued","researching","verifying","writing"].includes(task.status))throw Object.assign(new Error("当前任务不在运行中"),{status:409});
+    active.get(taskId)?.abort();update(task,"cancelled","已取消");
+    return this.getTask(auth,task.id);
+  },
+  listLeads(auth,taskId){return this.getTask(auth,taskId).leads;},
+  async runTask(taskId) {
+    let task=taskRepository.findById(taskId);
+    if(!task||task.status!=="queued"||active.has(taskId))return;
+    const abort=new AbortController();active.set(taskId,abort);
+    try {
+      const skill=acquisitionSkillService.resolve(task.acquisition_skill_id);
+      task=update(task,"verifying","验证目标规则：手动条件优先");
+      const sites=new Set();let completed=0,candidates=0;
+      const total=Math.ceil(task.target_count/20);
+      for(let group=0;group<total;group++){
+        if(abort.signal.aborted)break;
+        db.prepare("UPDATE tasks SET current_group=?,group_verified_count=0 WHERE id=?").run(group+1,task.id);
+        task=update(task,"researching",`第 ${group+1}/${total} 组 · Agent检索与证据核对`);
+        const requested=Math.min(20,task.target_count-completed);
+        const batch=await researchAgentClient.batch(task,skill,requested,[...sites],abort.signal);
+        if(abort.signal.aborted)break;
+        const leads=[];
+        for(const item of batch.leads.slice(0,requested)){
+          const host=new URL(item.website).hostname.toLowerCase().replace(/^www\./,"");
+          if(sites.has(host))continue;sites.add(host);
+          leads.push({...item,id:id("lead"),taskId:task.id,customerCode:"CUS-"+randomUUID().slice(0,8).toUpperCase(),createdAt:new Date().toISOString()});
+        }
+        if(leads.length){leadRepository.createMany(leads);bridgeLeadsToLedger(task.user_id,leads);}
+        completed+=leads.length;candidates+=batch.candidateCount;
+        db.prepare("UPDATE tasks SET group_verified_count=? WHERE id=?").run(leads.length,task.id);
+        task=update(task,"researching",`第 ${group+1}/${total} 组完成 · ${completed}/${task.target_count} 家有证据`,{verifiedCount:completed,candidateCount:candidates});
       }
-      const now = new Date().toISOString();
-      task = taskRepository.create({
-        id: id("task"),
-        userId: user.id,
-        product: input.product,
-        market: input.market,
-        customerType: input.customerType || "进口商 / 分销商",
-        targetCount,
-        researchMode: input.researchMode || "standard",
-        acquisitionSkillId: acquisitionSkill?.id || "",
-        acquisitionSkillName: acquisitionSkill?.name || "WebSearch 买家搜索",
-        excludeConditions: input.excludeConditions || "",
-        website: input.website || "",
-        notes: input.notes || "",
-        status: "queued",
-        stageLabel: "正在排队",
-        statusText: "排队中",
-        verifiedCount: 0,
-        candidateCount: 0,
-        queuePosition: 1,
-        currentCompany: "等待服务器 Agent 领取",
-        requestedLeads: targetCount,
-        createdAt: now,
-        updatedAt: now
-      });
-      if (user.role !== "admin") userRepository.useAllowance(user.id);
-      guestTrialService.syncQuota(user);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    return this.getTask(auth, task.id);
-  },
-  getTask(auth, taskId) {
-    const task = taskRepository.findById(taskId);
-    if (!task) throw Object.assign(new Error("任务不存在"), { status: 404 });
-    if (auth.role !== "admin" && task.user_id !== auth.id) throw Object.assign(new Error("无权查看该任务"), { status: 403 });
-    const status = inferStatus(task.created_at, task.status);
-    const existingLeads = leadRepository.listByTask(task.id).map(mapLead);
-    let verifiedCount = existingLeads.length;
-    if (status === "completed" && existingLeads.length === 0) {
-      const generated = buildLeads(task);
-      leadRepository.createMany(generated);
-      verifiedCount = Number(task.target_count || task.requested_leads || 20);
-      bridgeLeadsToLedger(task.user_id, generated);
-    } else if (status !== "cancelled") {
-      const requested = Number(task.target_count || task.requested_leads || 20);
-      verifiedCount = Math.min(requested, Math.floor(((Date.now() - new Date(task.created_at).getTime()) / 16000) * requested));
-    }
-    const [stageLabel, statusText] = stageFor(status);
-    const updated = taskRepository.updateStatus(task.id, {
-      status,
-      stageLabel,
-      statusText,
-      verifiedCount,
-      candidateCount: Math.max(verifiedCount + 4, status === "queued" ? 0 : 8),
-      queuePosition: status === "queued" ? 1 : null,
-      currentCompany: status === "completed" ? `${Number(task.target_count || task.requested_leads || 20)} 家客户已完成核验` : companies[verifiedCount % companies.length],
-      updatedAt: new Date().toISOString()
-    });
-    return mapTask(updated, leadRepository.listByTask(task.id).map(mapLead));
-  },
-  cancelTask(auth, taskId) {
-    const task = taskRepository.findById(taskId);
-    if (!task) throw Object.assign(new Error("任务不存在"), { status: 404 });
-    if (auth.role !== "admin" && task.user_id !== auth.id) throw Object.assign(new Error("无权取消该任务"), { status: 403 });
-    const [stageLabel, statusText] = stageFor("cancelled");
-    const updated = taskRepository.updateStatus(task.id, {
-      status: "cancelled",
-      stageLabel,
-      statusText,
-      verifiedCount: task.verified_count,
-      candidateCount: task.candidate_count,
-      queuePosition: null,
-      currentCompany: "任务已由用户取消",
-      updatedAt: new Date().toISOString()
-    });
-    return mapTask(updated, leadRepository.listByTask(task.id).map(mapLead));
-  },
-  listLeads(auth, taskId) {
-    return this.getTask(auth, taskId).leads;
+      if(!abort.signal.aborted)update(task,task.verified_count===task.target_count?"completed":"partial",
+        task.verified_count===task.target_count?`已完成 ${task.verified_count} 家`:`已核验 ${task.verified_count}/${task.target_count} 家，未找到足够证据，不补样例`);
+    }catch(error){
+      if(!abort.signal.aborted){task=taskRepository.findById(taskId);update(task,task.verified_count?"partial":"failed","研究未完成："+String(error.message).slice(0,240));}
+    }finally{active.delete(taskId);guestTrialService.syncQuota(userRepository.findById(task.user_id));}
   }
 };
+export function startResearchWorker() {
+  // 重启后不冒充完成，也不重复执行不确定的外部请求。
+  db.prepare("UPDATE tasks SET verified_count=(SELECT COUNT(*) FROM leads WHERE task_id=tasks.id) WHERE execution_mode='agent' AND status IN ('researching','verifying','writing')").run();
+  db.prepare("UPDATE tasks SET status='interrupted',status_text='服务重启，未完成部分已释放额度',stage_label='任务中断' WHERE execution_mode='agent' AND status IN ('researching','verifying','writing')").run();
+  const timer=setInterval(()=>{
+    for(const t of db.prepare("SELECT id FROM tasks WHERE status='queued' AND execution_mode='agent' ORDER BY created_at LIMIT 10").all()){
+      if(active.size>=10)break;void taskService.runTask(t.id).catch(error=>console.error("研究任务失败",error.message));
+    }
+  },1000);timer.unref();
+  return ()=>{clearInterval(timer);for(const controller of active.values())controller.abort();};
+}
 
 // 任务完成桥接：全部高匹配（≥80 分）线索沉淀进客户台账（受套餐容量与同名去重约束），
 // 并为最优客户生成首条跟进（+1 天）。这是工作台"自动提醒"生命周期引擎的入口。失败不影响任务结果。
@@ -225,7 +125,7 @@ function bridgeLeadsToLedger(userId, leads) {
     let firstCustomer = null;
     for (const lead of top) {
       if (limit !== null && count >= limit) break;
-      if (existing.has(lead.company)) continue;
+      if (existing.has(lead.company.toLowerCase())) continue;
       const createdAt = new Date().toISOString();
       const created = professionalRepository.createCustomer({
         id: id("acct"),
@@ -247,6 +147,7 @@ function bridgeLeadsToLedger(userId, leads) {
         updatedAt: createdAt
       });
       if (!firstCustomer) firstCustomer = created;
+      existing.add(lead.company.toLowerCase());
       count++;
     }
     if (firstCustomer && !professionalRepository.hasPendingFollowupForCustomer(userId, firstCustomer.id)) {

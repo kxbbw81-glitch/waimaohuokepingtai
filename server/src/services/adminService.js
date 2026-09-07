@@ -7,6 +7,21 @@ import { guestTrialService } from "./guestTrialService.js";
 import { db } from "../db.js";
 
 export const adminService = {
+  setAccess(adminId, userId, input) {
+    const user = userRepository.findById(userId);
+    if (!user || user.role === "admin") throw Object.assign(new Error("请选择客户账号"), { status: 400 });
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const previous = db.prepare("SELECT * FROM access_grants WHERE id=?").get(input.requestId);
+      if (previous && (previous.user_id !== userId || previous.admin_id !== adminId || previous.access_mode !== input.mode || previous.note !== input.note)) throw Object.assign(new Error("请求编号已被使用"), { status: 409 });
+      if (!previous) {
+        db.prepare("INSERT INTO access_grants VALUES (?, ?, ?, ?, ?, ?)").run(input.requestId, userId, adminId, input.mode, input.note, new Date().toISOString());
+        db.prepare("UPDATE users SET access_mode=? WHERE id=?").run(input.mode, userId);
+      }
+      db.exec("COMMIT");
+      return mapUser(userRepository.findById(userId));
+    } catch (error) { db.exec("ROLLBACK"); throw error; }
+  },
   overview() {
     const users = userRepository.listAll().map((user) => ({ ...mapUser(user), trial: guestTrialService.getQuota(user) }));
     const taskRows = taskRepository.listByUser(null, "admin");

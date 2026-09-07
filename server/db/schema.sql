@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT,
   role TEXT NOT NULL CHECK(role IN ('guest', 'admin')),
   plan TEXT NOT NULL DEFAULT 'explorer',
+  access_mode TEXT NOT NULL DEFAULT 'trial',
   plan_updated_at TEXT,
   experience_code TEXT UNIQUE NOT NULL,
   allowance_total INTEGER NOT NULL DEFAULT 1,
@@ -65,6 +66,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商',
   target_count INTEGER NOT NULL DEFAULT 20,
   research_mode TEXT NOT NULL DEFAULT 'standard',
+  execution_mode TEXT NOT NULL DEFAULT 'legacy_demo',
   acquisition_skill_id TEXT,
   acquisition_skill_name TEXT,
   exclude_conditions TEXT,
@@ -74,6 +76,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   stage_label TEXT NOT NULL,
   status_text TEXT NOT NULL,
   verified_count INTEGER NOT NULL DEFAULT 0,
+  current_group INTEGER NOT NULL DEFAULT 0,
+  group_verified_count INTEGER NOT NULL DEFAULT 0,
   candidate_count INTEGER NOT NULL DEFAULT 0,
   queue_position INTEGER,
   current_company TEXT,
@@ -191,6 +195,7 @@ CREATE TABLE IF NOT EXISTS customer_accounts (
   country TEXT NOT NULL,
   website TEXT,
   contact_email TEXT,
+  email_opt_out INTEGER NOT NULL DEFAULT 0,
   grade TEXT NOT NULL DEFAULT 'B',
   stage TEXT NOT NULL DEFAULT '新线索',
   fit_score INTEGER NOT NULL DEFAULT 0,
@@ -266,11 +271,33 @@ CREATE TABLE IF NOT EXISTS email_drafts (
   subject TEXT NOT NULL,
   body TEXT NOT NULL,
   quality_check_json TEXT NOT NULL DEFAULT '[]',
+  revision INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'draft',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS access_grants (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  admin_id TEXT NOT NULL REFERENCES users(id),
+  access_mode TEXT NOT NULL CHECK(access_mode IN ('trial', 'licensed')),
+  note TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS send_approvals (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  draft_id TEXT NOT NULL REFERENCES email_drafts(id),
+  mailbox_id TEXT NOT NULL REFERENCES mailboxes(id),
+  snapshot TEXT NOT NULL,
+  evidence_url TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  consumed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS sent_emails (
@@ -306,6 +333,41 @@ CREATE TABLE IF NOT EXISTS inbox_messages (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE SET NULL,
   FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS search_provider_settings (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  api_key TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mailbox_sync_settings (
+  mailbox_id TEXT PRIMARY KEY REFERENCES mailboxes(id) ON DELETE CASCADE,
+  imap_host TEXT NOT NULL,
+  imap_port INTEGER NOT NULL DEFAULT 993,
+  imap_user TEXT NOT NULL,
+  imap_pass TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1,
+  uid_validity TEXT NOT NULL DEFAULT '',
+  last_uid INTEGER NOT NULL DEFAULT 0,
+  last_sync_at TEXT,
+  next_sync_at TEXT,
+  error_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'not_tested',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS imap_seen (
+  mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+  uid_validity TEXT NOT NULL,
+  uid INTEGER NOT NULL,
+  source_hash TEXT,
+  outcome TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(mailbox_id, uid_validity, uid),
+  UNIQUE(mailbox_id, source_hash)
 );
 
 CREATE TABLE IF NOT EXISTS customs_imports (

@@ -61,9 +61,9 @@ export function Leads({ leads, plan, onError }) {
   }
 
   function exportCustomers() {
-    const headers = ["序号", "公司名称", "国家", "城市", "官网", "产品/业务范围", "匹配度", "可信度", "客户等级", "公开证据", "风险标记", "个性化切入点", "开发信主题"];
+    const headers = ["数据状态", "序号", "公司名称", "国家", "城市", "官网", "产品/业务范围", "匹配度", "可信度", "客户等级", "公开证据", "风险标记", "个性化切入点", "开发信主题"];
     const rows = leads.map((lead, index) => [
-      index + 1, lead.company, lead.country, lead.city, lead.website, lead.products, lead.fitScore, lead.confidenceScore,
+      lead.isDemo ? "历史演示，未核验" : "证据已核对，商务联系待人工确认", index + 1, lead.company, lead.country, lead.city, lead.website, lead.products, lead.fitScore, lead.confidenceScore,
       lead.fitScore >= 84 ? "A 级客户" : lead.fitScore >= 80 ? "B 级客户" : "C 级客户",
       lead.evidence.join("；"), lead.riskFlags.length ? lead.riskFlags.join("；") : "未标记明显风险",
       lead.personalizationHook, lead.outreachSubject
@@ -105,6 +105,7 @@ export function Leads({ leads, plan, onError }) {
       </div>
 
       {error && <p className="formError">{error}</p>}
+      {leads.some((lead) => lead.isDemo) && <p className="formError" role="status">当前为历史演示数据，不是真实已核验客户；请勿根据其中的评分、证据或开发信进行商务联系。</p>}
 
       <div className="leadCards">
               {leads.map((lead, index) => (
@@ -114,7 +115,7 @@ export function Leads({ leads, plan, onError }) {
                   index={index}
                   onResearch={() => runResearch(lead)}
                   onAddToLedger={() => addToLedger(lead)}
-                  inLedger={addedToLedger[lead.id]}
+                  inLedger={lead.inLedger || addedToLedger[lead.id]}
                   running={running === lead.id}
                   deepOn={deepOn}
                   report={reports[lead.id]}
@@ -193,6 +194,8 @@ function LeadCard({ lead, index, onResearch, onAddToLedger, inLedger, running, d
         </section>
         <section className="lcCell lcResearch">
           <h4>背调结果</h4>
+          {report?.degraded && <p className="formError">{report.degradationReason || "未完成真实背调，请检查AI服务配置"}</p>}
+          {report?.mode === "ai_assessment" && <p className="lcHint">AI辅助分析，不代表已执行工商、MX或海关查询，请核验原始证据。</p>}
           {report ? (
             report.type === "deep" ? (
               <div>

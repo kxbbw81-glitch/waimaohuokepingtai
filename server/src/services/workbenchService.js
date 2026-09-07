@@ -1,4 +1,5 @@
 import { professionalService } from "./professionalService.js";
+import { professionalRepository } from "../repositories/professionalRepository.js";
 
 const HIGH_MATCH_THRESHOLD = 80;
 
@@ -42,10 +43,14 @@ function matchCountry(country) {
 
 export const workbenchService = {
   summary(auth) {
-    const customers = professionalService.listCustomers(auth);
-    const followups = professionalService.listFollowups(auth);
-    const drafts = professionalService.listDrafts(auth);
+    const allCustomers = professionalService.listCustomers(auth);
+    const customers = allCustomers.filter(item => !item.isDemo);
+    const realIds = new Set(customers.map(item => item.id));
+    const followups = professionalService.listFollowups(auth).filter(item => realIds.has(item.customerId));
+    const drafts = professionalService.listDrafts(auth).filter(item => realIds.has(item.customerId));
     const today = localDate();
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const monthStart = new Date(dayStart); monthStart.setDate(1);
     const tomorrow = plusLocalDays(1);
     const pending = followups.filter((item) => item.status === "pending" && item.dueDate);
     const overdue = pending.filter((item) => item.dueDate < today);
@@ -55,8 +60,13 @@ export const workbenchService = {
     return {
       generatedAt: new Date().toISOString(),
       today: today,
+      usage: {
+        customsThisMonth: professionalRepository.countCustomsRecordsSince(auth.id, monthStart.toISOString()),
+        sentToday: professionalRepository.countSentSince(auth.id, dayStart.toISOString())
+      },
       customers: {
         total: customers.length,
+        historicalSamples: allCustomers.length - customers.length,
         highMatch: customers.filter((item) => Number(item.fitScore) >= HIGH_MATCH_THRESHOLD).length,
         contactable: customers.filter((item) => item.contactEmail).length,
         top: customers.slice(0, 5)

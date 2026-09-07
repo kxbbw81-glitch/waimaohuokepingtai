@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../api.js";
+import { RealConnections } from "../components/RealConnections.jsx";
 
 // 服务商元数据：分组、默认 Base URL 提示、控制台链接（登录后即可创建 API Key）。
 const AI_PROVIDERS = [
@@ -17,7 +18,7 @@ const AI_PROVIDERS = [
     { key: "openai", name: "OpenAI（GPT）", console: "https://platform.openai.com/api-keys", model: "gpt-4.1-mini", hint: "需国际网络环境" }
   ]},
   { group: "本地与自定义", items: [
-    { key: "codex", name: "本机 Codex（免 Key）", console: "", model: "codex-local", hint: "使用本机已登录的 Codex，无需 API Key" },
+    { key: "codex", name: "Codex（本机文本桥接）", console: "", model: "codex-local", hint: "需在部署环境中启用桥接，并指定本机授权账号" },
     { key: "ollama", name: "Ollama（本地部署）", console: "", model: "qwen2.5:7b", hint: "本机 http://127.0.0.1:11434，完全离线" },
     { key: "compatible", name: "兼容 OpenAI 接口（自定义）", console: "", model: "", hint: "任意 OpenAI 兼容服务，手填 Base URL" }
   ]}
@@ -98,7 +99,8 @@ export function CompanyProfile({ plan, onError }) {
     }
   }
 
-  useEffect(() => { loadSettings().catch((error) => setMessage(error.message)); }, []);
+  // 登录态异步返回套餐权限后重新加载邮箱，避免直接进入设置页时列表永久为空。
+  useEffect(() => { loadSettings().catch((error) => setMessage(error.message)); }, [Boolean(multiMailbox)]);
 
   function pickProvider(key) {
     const item = providerMeta(key);
@@ -146,7 +148,7 @@ export function CompanyProfile({ plan, onError }) {
     try {
       const data = await request("/ai-settings/test", { method: "POST", body: {} });
       setAiStatus(`${data.aiSettings.status} · AI ${data.aiSettings.apiKeyStatus} · 飞书 ${data.aiSettings.feishuTokenStatus}`);
-      setMessage("AI 连接测试完成。背调/开发信将在使用时调用真实接口，失败自动降级 Mock。");
+      setMessage(`AI连接测试结果：${data.aiSettings.status}。未连接成功时不会生成虚构研究结果。`);
     } catch (err) {
       setMessage(err.message);
     }
@@ -373,6 +375,7 @@ export function CompanyProfile({ plan, onError }) {
         )}
       </section>
 
+      <RealConnections mailboxes={mailboxes} canReceive={can("inbox_ai")} onError={onError}/>
       {message && <p className="saveToast">{message}</p>}
     </section>
   );

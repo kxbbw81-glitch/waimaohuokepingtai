@@ -10,13 +10,13 @@ function isActiveTask(status) {
 export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills = [], onCreateTask, onCancelTask, onSelect, onError }) {
   const quotas = plan?.quotas || {};
   const maxBatch = quotas.maxBatchSize || 20;
-  const activeCount = tasks.filter(isActiveTask).length;
+  const activeCount = tasks.filter((task) => isActiveTask(task.status)).length;
   const skillCount = acquisitionSkills.length || 1;
 
   return (
     <section className="view">
       <div className="viewHeading">
-        <div><p className="eyebrow">DEVELOPMENT TASKS · 页面内升级</p><h2>客户开发</h2><p>基础获客能力全套餐开放；任务按 20 家/组分批推进，组数随套餐上限提升（20→1 组、100→5 组、500→25 组），线索只保留真实样例。</p></div>
+        <div><p className="eyebrow">DEVELOPMENT TASKS</p><h2>客户开发</h2><p>每组最多 20 家，按实际证据结果推进。未找到足够客户时显示缺口，不补充样例。</p></div>
       </div>
 
       <div className="usageStrip">
@@ -48,17 +48,18 @@ export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills =
               {tasks.map((task, index) => {
                 const base = task.targetCount || task.requestedLeads || maxBatch;
                 const groupTotal = Math.max(1, Math.ceil(base / 20));
-                const currentGroup = Math.min(groupTotal, Math.floor((task.verifiedCount || 0) / 20) + 1);
+                const currentGroup = task.currentGroup || 1;
                 return (
                   <article className="taskRow" key={task.id}>
                     <div className="taskIdentity"><span className="rowNumber">{String(index + 1).padStart(2, "0")}</span><div><strong>{task.product}</strong><small>{task.market} · {task.customerType} · {modeLabels[task.researchMode] || "标准模式"}</small></div></div>
                     <div className="taskProgressCopy">
                       <strong>{task.verifiedCount} / {base}</strong>
-                      <small>第 {currentGroup}/{groupTotal} 组 · 每组 20 家 · {task.acquisitionSkillName || "默认获客 skill"}</small>
+                      <small>第 {currentGroup}/{groupTotal} 组 · 组内 {task.groupVerifiedCount || 0}/20 · {task.acquisitionSkillName || "默认获客 skill"}</small>
                       <div className="miniProgressTrack"><span style={{ transform: `scaleX(${Math.min(1, (task.verifiedCount || 0) / base)})` }} /></div>
                     </div>
                     <span className={`statusPill status-${task.status}`}>{task.statusText}</span>
                     <button className="textButton" onClick={() => onSelect(task.id)} type="button">查看结果</button>
+                    {isActiveTask(task.status) && <button className="textButton" onClick={() => onCancelTask(task.id).catch(onError)} type="button">取消</button>}
                   </article>
                 );
               })}

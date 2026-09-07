@@ -64,6 +64,8 @@ export function Quote({ plan, leads }) {
     return generate(event);
   }
 
+  if (!isAdmin && !features.quote_basic) return <section className="emptyState"><h2>外贸报价</h2><p>此功能需增长版授权。当前套餐不能生成报价。</p></section>;
+
   return (
     <section className="view">
       <div className="viewHeading">

@@ -27,9 +27,10 @@ function addLedgerSheet(workbook, customers) {
     { header: "阶段", key: "stage", width: 14 },
     { header: "匹配度", key: "fitScore", width: 12 },
     { header: "下次行动", key: "nextAction", width: 36 },
-    { header: "跟进状态公式", key: "followupFormula", width: 18 }
+    { header: "跟进状态公式", key: "followupFormula", width: 18 },
+    { header: "数据状态", key: "provenance", width: 24 }
   ];
-  customers.forEach((customer, index) => {
+  (customers.length ? customers : [{}]).forEach((customer, index) => {
     const rowNumber = index + 2;
     sheet.addRow({
       company: customer.company,
@@ -40,7 +41,8 @@ function addLedgerSheet(workbook, customers) {
       stage: customer.stage,
       fitScore: customer.fitScore,
       nextAction: customer.nextAction,
-      followupFormula: { formula: `IF(F${rowNumber}="已成交","已成交",IF(H${rowNumber}="","待安排","需跟进"))` }
+      provenance: customer.company ? (customer.isDemo ? "历史演示样例，未核验" : "客户台账，联系前需复核") : "",
+      followupFormula: { formula: `IF(A${rowNumber}="","",IF(F${rowNumber}="已成交","已成交",IF(H${rowNumber}="","待安排","需跟进")))` }
     });
   });
   styleSheet(sheet);
@@ -57,7 +59,7 @@ function addFollowupSheet(workbook, followups) {
     { header: "备注", key: "note", width: 28 },
     { header: "是否逾期公式", key: "overdueFormula", width: 18 }
   ];
-  followups.forEach((item, index) => {
+  (followups.length ? followups : [{}]).forEach((item, index) => {
     const rowNumber = index + 2;
     sheet.addRow({
       company: item.company,
@@ -66,7 +68,7 @@ function addFollowupSheet(workbook, followups) {
       action: item.action,
       status: item.status,
       note: item.note,
-      overdueFormula: { formula: `IF(E${rowNumber}="done","已完成",IF(C${rowNumber}<TODAY(),"逾期","未逾期"))` }
+      overdueFormula: { formula: `IF(A${rowNumber}="","",IF(E${rowNumber}="done","已完成",IF(C${rowNumber}="","待安排",IFERROR(IF(DATEVALUE(C${rowNumber})<TODAY(),"逾期","未逾期"),"日期待核对"))))` }
     });
   });
   styleSheet(sheet);
@@ -83,7 +85,7 @@ function addDraftSheet(workbook, drafts) {
     { header: "质量检查", key: "qualityCheck", width: 44 },
     { header: "是否可发送公式", key: "sendableFormula", width: 18 }
   ];
-  drafts.forEach((draft, index) => {
+  (drafts.length ? drafts : [{}]).forEach((draft, index) => {
     const rowNumber = index + 2;
     sheet.addRow({
       company: draft.company,
@@ -92,7 +94,7 @@ function addDraftSheet(workbook, drafts) {
       subject: draft.subject,
       status: draft.status,
       qualityCheck: Array.isArray(draft.qualityCheck) ? draft.qualityCheck.join("；") : "",
-      sendableFormula: { formula: `IF(AND(B${rowNumber}<>"",E${rowNumber}<>"sent_locked"),"人工确认后可发送","不可发送")` }
+      sendableFormula: { formula: `IF(A${rowNumber}="","",IF(AND(B${rowNumber}<>"",E${rowNumber}="draft"),"需到平台核验并确认","不可发送"))` }
     });
   });
   styleSheet(sheet);

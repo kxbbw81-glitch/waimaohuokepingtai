@@ -45,7 +45,7 @@ export function Research({ leads, plan, onError }) {
       setReport(data.report);
       setQueue((list) => list.map((item) => (item.company === company && item.mode === mode ? {
         ...item,
-        status: "已完成",
+        status: data.report.degraded ? "待人工核验" : "AI分析完成",
         grade: data.report.grade,
         score: data.report.qualityScore,
         risk: data.report.riskFlags?.length ? "命中风险信号" : "",
@@ -145,11 +145,13 @@ export function Research({ leads, plan, onError }) {
 }
 
 function ReportCard({ report }) {
+  if (report.degraded) return <p className="formError" role="alert">背调服务不可用：本次没有得到真实核验结果，请配置兼容 AI 接口后重试。未生成虚构报告。</p>;
   if (report.type === "lite") {
     return (
       <div className="modulePanel" style={{ marginTop: 14 }}>
         <div className="panelHead"><div><p className="eyebrow">LITE REPORT</p><h2 style={{ fontSize: 14 }}>{report.company} · 轻量背调</h2></div><span className="panelStatus">{report.conclusion}</span></div>
         <div className="panelBody">
+          <p className="qcTagline">AI 分析建议，尚未独立核验。采购、资信和联系人信息需人工复核。</p>
           <table className="leadTable">
             <thead><tr><th>核查项</th><th>结果</th><th>来源</th></tr></thead>
             <tbody>{report.checks.map((check) => <tr key={check.item}><td>{check.item}</td><td>{check.result}</td><td>{check.source}</td></tr>)}</tbody>
@@ -162,7 +164,7 @@ function ReportCard({ report }) {
     <div className="modulePanel" style={{ marginTop: 14 }}>
       <div className="panelHead">
         <div><p className="eyebrow">DEEP REPORT · 五维评分卡</p><h2 style={{ fontSize: 14 }}>{report.company} · 质量分 {report.qualityScore}（{report.grade} 级）</h2></div>
-        <span className="panelStatus">每条结论带证据来源</span>
+        <span className="panelStatus">AI分析建议 · 未独立核验</span>
       </div>
       <div className="panelBody">
         {report.riskFlags.length > 0 && <p className="formError">{report.riskFlags.join("；")}</p>}

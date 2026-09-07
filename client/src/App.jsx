@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { request, setToken } from "./api.js";
 import { Sidebar } from "./components/Sidebar.jsx";
 import { TopBar } from "./components/TopBar.jsx";
@@ -39,6 +39,7 @@ export function App() {
   const [guestId, setGuestId] = useState("");
   const [guestQuota, setGuestQuota] = useState(null);
   const [quotaModal, setQuotaModal] = useState(false);
+  const selectedTaskId = useRef(null);
 
   const leads = task?.leads || [];
   const counts = useMemo(() => ({ leads: leads.length, outreach: leads.filter((lead) => lead.outreachBody).length }), [leads]);
@@ -59,8 +60,11 @@ export function App() {
     setTasks(data.tasks);
     setAcquisitionSkills(data.acquisitionSkills || []);
     setGuestId(data.guestTrial?.guest_id || "");
-    setGuestQuota(data.guestTrial?.remaining_quota ?? null);
-    if (data.currentTask) setTask(data.currentTask);
+    setGuestQuota(data.guestTrial?.unlimited ? null : data.guestTrial?.remaining_quota ?? null);
+    const selected = selectedTaskId.current;
+    const current = selected && selected !== data.currentTask?.id
+      ? (await request(`/tasks/${selected}`)).task : data.currentTask;
+    if (selectedTaskId.current === selected) setTask(current || null);
   }
 
   async function loadWorkbench() {
@@ -125,6 +129,7 @@ export function App() {
   async function createTask(values) {
     try {
       const data = await request("/tasks", { method: "POST", body: values });
+      selectedTaskId.current = data.task.id;
       setTask(data.task);
       await loadSession();
     } catch (error) {
@@ -140,6 +145,7 @@ export function App() {
   }
 
   async function selectTask(id) {
+    selectedTaskId.current = id;
     const data = await request(`/tasks/${id}`);
     setTask(data.task);
     navigate("leads");
@@ -152,15 +158,18 @@ export function App() {
 
   // 导航锁定升级入口（Sidebar / 页内 gateRow 共用）。
   function openUpgradeForModule(featureKey, label) {
+    if (featureKey && typeof featureKey === "object") featureKey = featureKey.feature;
+    const itemLabel = label || navItems.find((item) => item.module === featureKey)?.label || "套餐能力";
     setUpgrade({
-      featureLabel: label || navItems.find((item) => item.module === featureKey)?.label || featureKey,
-      requiredPlan: null,
-      requiredPlanName: MODULE_PLAN_LABEL[featureKey] || "更高套餐",
-      message: `「${label || featureKey}」属于${MODULE_PLAN_LABEL[featureKey] || "更高套餐"}模块，升级后立即解锁，不影响已有工作流。`
+      featureLabel: itemLabel,
+      requiredPlan: MODULE_PLAN_LABEL[featureKey] === "增长版" ? "growth" : (plan?.key === "explorer" && !featureKey ? "growth" : "conversion"),
+      requiredPlanName: MODULE_PLAN_LABEL[featureKey] || (plan?.key === "explorer" ? "增长版" : "转化版"),
+      message: `「${itemLabel}」不包含在当前套餐内，请联系管理员确认授权。`
     });
   }
 
   function logout() {
+    selectedTaskId.current = null;
     setToken("");
     setUser(null);
     setSession(null);

@@ -86,11 +86,11 @@ const draftSchema = z.object({
   subject: z.string().min(2).max(220).optional(),
   body: z.string().min(2).max(6000).optional(),
   qualityCheck: z.array(z.string().max(500)).optional(),
-  status: z.enum(["draft", "approved", "sent_locked"]).optional()
+  status: z.enum(["draft"]).optional()
 });
 
 const sendSchema = z.object({
-  mailboxId: z.string()
+  mailboxId: z.string(), approvalId: z.string().uuid()
 });
 
 const skillPackageSchema = z.object({
@@ -128,7 +128,7 @@ const customsImportSchema = z.object({
   fileName: z.string().min(2).max(220),
   fileType: z.enum(["csv", "tsv", "xlsx", "xls"]).optional(),
   fileBase64: z.string().max(12 * 1024 * 1024).optional(),
-  filePath: z.string().max(1000).optional(),
+  filePath: z.never().optional(),
   recognizedFields: z.record(z.string()).optional(),
   records: z.array(z.object({
     importerName: z.string().min(1).max(220),
@@ -142,6 +142,10 @@ const customsImportSchema = z.object({
 });
 
 export const professionalController = {
+  approveDraft(req, res) {
+    const input = z.object({ mailboxId: z.string(), revision: z.number().int(), recipientEmail: z.string().email(), evidenceUrl: z.string().url(), confirmed: z.literal(true) }).parse(req.body);
+    ok(res, professionalService.approveDraft(req.auth, req.params.id, input));
+  },
   overview(req, res) {
     ok(res, professionalService.overview(req.auth));
   },
@@ -195,8 +199,8 @@ export const professionalController = {
 
   listInbox(req, res) { ok(res, { messages: professionalService.listInbox(req.auth) }); },
   importInbox(req, res) { ok(res, { message: professionalService.importInbox(req.auth, inboxSchema.parse(req.body)) }); },
-  translateInbox(req, res) { ok(res, { message: professionalService.translateInbox(req.auth, req.params.id) }); },
-  analyzeInbox(req, res) { ok(res, { message: professionalService.analyzeInbox(req.auth, req.params.id) }); },
+  translateInbox(req, res, next) { professionalService.translateInbox(req.auth, req.params.id).then((message) => ok(res, { message })).catch(next); },
+  analyzeInbox(req, res, next) { professionalService.analyzeInbox(req.auth, req.params.id).then((message) => ok(res, { message })).catch(next); },
   deleteInbox(req, res) { ok(res, professionalService.deleteInbox(req.auth, req.params.id)); },
 
   listCustomsImports(req, res) { ok(res, { imports: professionalService.listCustomsImports(req.auth) }); },

@@ -27,7 +27,7 @@ export const userRepository = {
   countActiveTasks(userId) {
     return db.prepare(`
       SELECT COUNT(*) AS count FROM tasks
-      WHERE user_id = ? AND status IN ('queued', 'researching', 'verifying', 'writing')
+      WHERE user_id = ? AND execution_mode = 'agent' AND status IN ('queued', 'researching', 'verifying', 'writing')
     `).get(userId).count;
   },
   recordFeatureUsage(userId, feature, createdAt) {

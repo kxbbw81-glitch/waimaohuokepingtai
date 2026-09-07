@@ -14,7 +14,10 @@ export function requireAuth(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) return fail(res, 401, "请先登录", 401);
   try {
-    req.auth = jwt.verify(token, secret);
+    const claims = jwt.verify(token, secret);
+    const user = userRepository.findById(claims.id);
+    if (!user) return fail(res, 401, "登录状态已失效", 401);
+    req.auth = { id: user.id, role: user.role };
     return next();
   } catch {
     return fail(res, 401, "登录状态已失效", 401);

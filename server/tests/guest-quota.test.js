@@ -14,6 +14,8 @@ const { db, initDatabase } = await import("../src/db.js");
 initDatabase();
 const { guestTrialService } = await import("../src/services/guestTrialService.js");
 const { taskService } = await import("../src/services/taskService.js");
+const { installResearchFixture } = await import("./helpers/researchFixture.js");
+installResearchFixture();
 const { userRepository } = await import("../src/repositories/userRepository.js");
 const { router } = await import("../src/routes.js");
 const { errorHandler } = await import("../src/middleware/errorHandler.js");
@@ -32,9 +34,7 @@ async function guest() {
   return { ...session, hash, user: userRepository.findById(session.user.id) };
 }
 
-function finish(taskId) {
-  db.prepare("UPDATE tasks SET created_at = ? WHERE id = ?").run("2020-01-01T00:00:00.000Z", taskId);
-}
+async function finish(taskId) { await taskService.runTask(taskId); }
 
 after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -47,7 +47,7 @@ test("20 customer slots permit one group; exhausted users can still read results
   const task = taskService.createTask(session.user, input);
   assert.equal(guestTrialService.getQuota(session.user).remaining_quota, 0);
   assert.throws(() => taskService.createTask(session.user, input), { code: "QUOTA_EXHAUSTED" });
-  finish(task.id);
+  await finish(task.id);
   assert.equal(taskService.getTask(session.user, task.id).leads.length, 20);
   assert.equal(taskService.getSession(session.user).guestTrial.remaining_quota, 0);
   const restored = await guestTrialService.init(session.hash, session.hash);
@@ -60,7 +60,7 @@ test("partial groups charge customer counts; concurrency rejection does not char
   assert.equal(guestTrialService.getQuota(session.user).remaining_quota, 15);
   assert.throws(() => taskService.createTask(session.user, { ...input, targetCount: 5 }), { code: "UPGRADE_REQUIRED" });
   assert.equal(guestTrialService.getQuota(session.user).remaining_quota, 15);
-  finish(task.id);
+  await finish(task.id);
   taskService.getTask(session.user, task.id);
   assert.throws(() => taskService.createTask(session.user, input), (error) => {
     assert.equal(error.code, "QUOTA_EXHAUSTED");
@@ -89,7 +89,7 @@ test("historical task-count balance is corrected; administrator grants 20 custom
   db.prepare("UPDATE guest_trials SET remaining_quota = 19 WHERE guest_id = ?").run(session.guest_id);
   assert.equal((await guestTrialService.init(session.hash, session.hash)).remaining_quota, 0);
   assert.equal(guestTrialService.listAll().find((row) => row.guest_id === session.guest_id).remaining_quota, 0);
-  finish(task.id);
+  await finish(task.id);
   taskService.getTask(session.user, task.id);
   assert.equal(guestTrialService.adminAddQuota(session.guest_id, 20).remaining_quota, 20);
   taskService.createTask(session.user, input);
