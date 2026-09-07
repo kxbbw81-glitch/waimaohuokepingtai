@@ -1,4 +1,6 @@
-# UseAILiu Trial Clone
+# waimaohuoke
+
+AI 外贸客户开发平台（UseAILiu Trial Clone）。
 
 学习用途的全栈复刻项目，基于公开可访问页面 `https://useailiu.com/trial` 的布局和业务形态重新实现。
 
