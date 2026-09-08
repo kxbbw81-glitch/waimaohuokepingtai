@@ -40,7 +40,7 @@ export function TopBar({ activeView, user, workbench, guestId, guestQuota, onAdm
   }, []);
 
   const isAdmin = user?.role === "admin";
-  const displayName = isAdmin ? "管理员" : "刘经理";
+  const displayName = isAdmin ? "平台管理员" : user?.accountType === "customer_admin" ? "客户管理员" : "刘经理";
   const holiday = COUNTRY_HOLIDAYS.find((item) => item.key === country) || COUNTRY_HOLIDAYS[0];
   const holidayDays = daysUntil(holiday.date);
   const urgent = holidayDays >= 0 && holidayDays <= 14;

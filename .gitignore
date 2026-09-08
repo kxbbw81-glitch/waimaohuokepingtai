@@ -18,6 +18,11 @@ server/db/*.sqlite
 
 # 日志
 *.log
+server/config/
+customer-data/
+*.tradebackup
+*license-private*.pem
+*signing-private*.pem
 
 # 编辑器/系统
 .DS_Store

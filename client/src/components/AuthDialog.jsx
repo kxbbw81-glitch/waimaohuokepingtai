@@ -35,7 +35,10 @@ const pageContent = {
   }
 };
 
-export function AuthDialog({ canClose = false, onClose, onGuest, onAdmin }) {
+export function AuthDialog({ canClose = false, onClose, onGuest, onAdmin, onCustomer, deploymentMode = "cloud" }) {
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPassword, setCustomerPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("admin@example.com");
   const [password, setPassword] = useState("");
   const [adminOpen, setAdminOpen] = useState(false);
@@ -66,9 +69,9 @@ export function AuthDialog({ canClose = false, onClose, onGuest, onAdmin }) {
           <strong>少宇AI智能外贸平台</strong>
         </div>
         <p className="authV2Tag">{L.tag}</p>
-        <h1 className="authV2Title">{L.title}</h1>
-        <p className="authV2Subtitle">{L.subtitle}</p>
-        <div className="authV2Features">
+        <h1 className="authV2Title">{deploymentMode === "customer" ? "你的客户，你的工作台" : L.title}</h1>
+        <p className="authV2Subtitle">{deploymentMode === "customer" ? "少宇 AI 智能外贸平台 · 正式客户版" : L.subtitle}</p>
+        {deploymentMode !== "customer" && <div className="authV2Features">
           {L.features.map((item) => (
             <div className="authV2Feature" key={item.id}>
               <span className="authV2FeatureIcon"><item.icon size={16} /></span>
@@ -78,13 +81,26 @@ export function AuthDialog({ canClose = false, onClose, onGuest, onAdmin }) {
               </div>
             </div>
           ))}
-        </div>
+        </div>}
       </aside>
 
       <section className="authV2Right" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
         {canClose && <button className="authV2Close" onClick={onClose} type="button" aria-label="关闭"><X size={16} /></button>}
 
-        <div className="authV2Card authV2GuestCard">
+        <div className="authV2Card">
+          <h2>正式客户登录</h2>
+          <form className="authV2AdminForm" onSubmit={async event => {
+            event.preventDefault(); setError(""); setBusy(true);
+            try { await onCustomer({ email: customerEmail, password: customerPassword }); onClose(); }
+            catch (err) { setError(err.message); } finally { setBusy(false); }
+          }}>
+            <label>客户邮箱<input type="email" autoComplete="username" required value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} /></label>
+            <label>客户密码<input type="password" autoComplete="current-password" required value={customerPassword} onChange={e => setCustomerPassword(e.target.value)} /></label>
+            <button className="authV2PrimaryBtn" disabled={busy} type="submit">{busy ? "正在登录" : "登录工作台"}</button>
+          </form>
+          {error && <p className="authV2Error" role="alert">{error}</p>}
+        </div>
+        {deploymentMode !== "customer" && <><div className="authV2Card authV2GuestCard">
           <p className="authV2CardTag">{R.guestMode.tag}</p>
           <h2>{R.guestMode.title}</h2>
           <p className="authV2CardDesc">{R.guestMode.description}</p>
@@ -121,7 +137,7 @@ export function AuthDialog({ canClose = false, onClose, onGuest, onAdmin }) {
           )}
         </div>
 
-        <p className="authV2Footnote">{R.footerNotice}</p>
+        <p className="authV2Footnote">{R.footerNotice}</p></>}
       </section>
     </div>
   );

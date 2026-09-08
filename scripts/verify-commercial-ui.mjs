@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const require = createRequire(process.env.PLAYWRIGHT_MODULE || "C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/package.json");
+const { chromium } = require("playwright");
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "trade-license-ui-"));
+fs.mkdirSync(".deploy", { recursive: true });
+process.env.DATABASE_PATH = ":memory:"; process.env.ACQUISITION_SKILLS_DIR = path.join(temp, "skills");
+process.env.DEPLOYMENT_MODE = "customer"; process.env.JWT_SECRET = randomUUID(); process.env.LICENSE_FILE = path.join(temp, "license.json");
+const keys = generateKeyPairSync("ed25519", { publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+process.env.LICENSE_PUBLIC_KEY = keys.publicKey;
+const { db, initDatabase } = await import("../server/src/db.js"); initDatabase();
+const { default: express } = await import("../server/node_modules/express/index.js");
+const { default: bcrypt } = await import("../server/node_modules/bcryptjs/index.js");
+const { router } = await import("../server/src/routes.js");
+const { errorHandler } = await import("../server/src/middleware/errorHandler.js");
+const { userRepository } = await import("../server/src/repositories/userRepository.js");
+const { licenseService } = await import("../server/src/services/licenseService.js");
+const { createLicenseDocument, verifyLicenseDocument } = await import("../server/src/services/licenseCrypto.js");
+const { signUser } = await import("../server/src/middleware/auth.js");
+userRepository.create({ id: "ui-customer", email: "customer@test.invalid", passwordHash: await bcrypt.hash("UI-customer-password", 10), role: "guest", accountType: "customer_admin", licenseSubject: "LIC-UI", experienceCode: "UI-CUSTOMER", allowanceTotal: 0, allowanceUsed: 0, createdAt: new Date().toISOString() });
+const document = createLicenseDocument({ licenseId: "LIC-UI-DOCUMENT", customerCode: "LIC-UI", customerName: "UI customer", plan: "growth", machineCode: licenseService.machineCode(), issuedAt: "2020-01-01T00:00:00.000Z", notBefore: "2020-01-01T00:00:00.000Z", expiresAt: "2099-01-01T00:00:00.000Z" }, keys.privateKey);
+const app = express(); app.use(express.json()); app.use("/api", router); app.use(express.static(path.resolve("client/dist"))); app.use(errorHandler);
+const server = app.listen(0, "127.0.0.1"); await new Promise(resolve => server.once("listening", resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+let browser; const checks = [], errors = [];
+try {
+  browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, acceptDownloads: true });
+  const page = await context.newPage(); page.setDefaultTimeout(8000); page.on("pageerror", error => errors.push(error.message));
+  await page.goto(base);
+  await page.getByRole("heading", { name: "正式客户登录", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "立即开始体验" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "打开管理员登录" }).count(), 0);
+  assert.equal(await page.getByText("免密试用", { exact: true }).count(), 0);
+  for (const width of [1920, 768, 375]) {
+    await page.setViewportSize({ width, height: 1080 });
+    await page.getByLabel("客户邮箱", { exact: true }).scrollIntoViewIfNeeded();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: `.deploy/commercial-login-${width}.png` }); checks.push(`客户登录 ${width}px`);
+  }
+  await page.getByLabel("客户邮箱", { exact: true }).fill("customer@test.invalid");
+  await page.getByLabel("客户密码", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "登录工作台", exact: true }).click();
+  await page.getByRole("alert").filter({ hasText: "账号或密码错误" }).waitFor();
+  await page.getByLabel("客户密码", { exact: true }).fill("UI-customer-password");
+  await page.getByRole("button", { name: "登录工作台", exact: true }).click();
+  await page.getByRole("heading", { name: "账号与授权", exact: true }).waitFor();
+  await page.getByText("尚未安装授权", { exact: true }).waitFor(); checks.push("登录校验与未授权恢复入口");
+  assert.equal(await page.locator(".quotaModalBackdrop").count(), 0);
+  await page.getByLabel("导入授权文件").setInputFiles({ name: "license.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
+  await page.getByText("授权已更新", { exact: true }).waitFor();
+  await page.getByText("授权有效", { exact: true }).waitFor(); checks.push("签名文件实际导入并生效");
+  for (const width of [1920, 768, 375]) {
+    await page.setViewportSize({ width, height: 1080 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: `.deploy/commercial-license-${width}.png`, fullPage: true }); checks.push(`授权页 ${width}px`);
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const auth = await page.evaluate(() => localStorage.getItem("trial_token"));
+  const denied = await page.request.get(base + "/api/admin/overview", { headers: { Authorization: `Bearer ${auth}` } }); assert.equal(denied.status(), 403); checks.push("客户直接请求平台后台被拒绝");
+  await page.getByLabel("当前密码", { exact: true }).fill("UI-customer-password");
+  await page.getByLabel("新密码", { exact: true }).fill("UI-updated-password");
+  await page.getByLabel("确认新密码", { exact: true }).fill("UI-updated-password");
+  await page.getByRole("button", { name: "修改并重新登录" }).click();
+  await page.getByRole("heading", { name: "正式客户登录", exact: true }).waitFor();
+  assert.equal((await page.request.get(base + "/api/session", { headers: { Authorization: `Bearer ${auth}` } })).status(), 401); checks.push("改密退出并撤销旧登录");
+  await context.close();
+
+  process.env.DEPLOYMENT_MODE = "cloud"; process.env.LICENSE_SIGNING_PRIVATE_KEY = keys.privateKey;
+  const admin = userRepository.create({ id: "ui-platform", email: null, passwordHash: null, role: "admin", experienceCode: "UI-PLATFORM", allowanceTotal: 0, allowanceUsed: 0, createdAt: new Date().toISOString() });
+  const adminPage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  adminPage.on("pageerror", error => errors.push(error.message));
+  await adminPage.addInitScript(token => localStorage.setItem("trial_token", token), signUser(admin));
+  await adminPage.goto(base + "/#admin");
+  await adminPage.getByRole("tab", { name: "商业授权", exact: true }).click();
+  await adminPage.getByLabel("客户名称", { exact: true }).fill("浏览器验收客户");
+  await adminPage.getByLabel("联系邮箱", { exact: true }).fill("new@test.invalid");
+  await adminPage.getByRole("button", { name: "添加客户", exact: true }).click();
+  await adminPage.getByText("客户已添加", { exact: true }).waitFor();
+  const customerOption = await adminPage.getByLabel("客户", { exact: true }).locator("option").nth(1).getAttribute("value");
+  await adminPage.getByLabel("客户", { exact: true }).selectOption(customerOption);
+  await adminPage.getByLabel("授权套餐", { exact: true }).selectOption("growth");
+  await adminPage.getByLabel("目标机器码", { exact: true }).fill(licenseService.machineCode());
+  await adminPage.getByLabel("永久授权", { exact: true }).check();
+  await adminPage.getByRole("button", { name: "签发授权", exact: true }).click();
+  const downloadEvent = adminPage.waitForEvent("download");
+  await adminPage.getByRole("button", { name: "下载 license.json", exact: true }).click();
+  const downloaded = await downloadEvent;
+  const value = JSON.parse(fs.readFileSync(await downloaded.path(), "utf8"));
+  assert.equal(verifyLicenseDocument(value, keys.publicKey).valid, true); checks.push("平台新增客户、签发和下载真实授权");
+  for (const width of [1920, 768, 375]) {
+    await adminPage.setViewportSize({ width, height: 1080 });
+    assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await adminPage.screenshot({ path: `.deploy/commercial-admin-${width}.png`, fullPage: true }); checks.push(`平台授权页 ${width}px`);
+  }
+  assert.deepEqual(errors, []); checks.push("无浏览器异常");
+  fs.writeFileSync(".deploy/commercial-ui-results.json", JSON.stringify({ passed: checks.length, checks }, null, 2));
+  console.log(JSON.stringify({ passed: checks.length, checks }, null, 2));
+} finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); db.close(); fs.rmSync(temp, { recursive: true, force: true }); }

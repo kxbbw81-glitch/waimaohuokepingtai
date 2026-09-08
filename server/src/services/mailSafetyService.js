@@ -5,10 +5,12 @@ import { userRepository } from "../repositories/userRepository.js";
 import { hasFeature, planQuotas } from "./planService.js";
 import { smtpClient } from "./smtpClient.js";
 import { isDemoCustomer } from "./dataProvenance.js";
+import { licenseService } from "./licenseService.js";
 
 const fail = (message, status = 409) => { throw Object.assign(new Error(message), { status }); };
 function context(auth, draftId, mailboxId) {
   const user = userRepository.findById(auth.id);
+  licenseService.assertUser(user);
   if (!hasFeature(user, "email_send")) fail("需要邮件发送权限", 403);
   const draft = repo.findDraft(draftId, auth.id), mailbox = repo.findMailbox(mailboxId, auth.id);
   if (!draft || !mailbox) fail("草稿或邮箱不存在", 404);

@@ -6,6 +6,7 @@ import { db } from "../db.js";
 import { userRepository } from "../repositories/userRepository.js";
 import { professionalRepository } from "../repositories/professionalRepository.js";
 import { hasFeature } from "./planService.js";
+import { licenseService } from "./licenseService.js";
 import { resolvePublicHost } from "./publicEvidence.js";
 
 const active = new Set();
@@ -47,6 +48,7 @@ export const imapTransport = {
 
 function owned(userId, id, live = false) {
   const user = userRepository.findById(userId);
+  licenseService.assertUser(user);
   if (!hasFeature(user, "inbox_ai")) throw fail("当前套餐不支持自动收信", 403);
   const mailbox = professionalRepository.findMailbox(id, userId);
   if (!mailbox) throw fail("邮箱不存在", 404);

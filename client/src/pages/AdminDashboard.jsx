@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { request } from "../api.js";
 import { AdminUsers } from "../components/AdminUsers.jsx";
 import { AdminFinance } from "../components/AdminFinance.jsx";
+import { AdminLicenses } from "../components/AdminLicenses.jsx";
 
 export function AdminDashboard({ onSelectTask, onUserChanged }) {
   const [data, setData] = useState(null);
@@ -77,12 +78,13 @@ export function AdminDashboard({ onSelectTask, onUserChanged }) {
       </section>
       {error && <p className="formError">{error}</p>}
       <div className="adminTabs" role="tablist" aria-label="后台管理栏目">
-        {[['users', '用户与套餐'], ['finance', '财务汇总'], ['tasks', '任务审计'], ['settings', '平台配置']].map(([key, label]) =>
+        {[['users', '用户与套餐'], ['finance', '财务汇总'], ['licenses', '商业授权'], ['tasks', '任务审计'], ['settings', '平台配置']].map(([key, label]) =>
           <button key={key} id={`admin-tab-${key}`} aria-controls="admin-tab-panel" type="button" role="tab" aria-selected={tab === key} className={tab === key ? "isActive" : ""} onClick={() => setTab(key)}>{label}</button>)}
       </div>
       <div id="admin-tab-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
       {tab === "users" && <AdminUsers users={data.users} plans={data.plans} onChanged={userChanged} />}
       {tab === "finance" && <AdminFinance users={data.users} plans={data.plans} />}
+      {tab === "licenses" && <AdminLicenses plans={data.plans} />}
 
       {tab === "settings" && <>
       <section className="adminPanel professionalPanel">

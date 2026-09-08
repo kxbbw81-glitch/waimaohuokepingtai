@@ -94,6 +94,9 @@ async function chatCompletion(settings, prompt, systemPrompt = "你只输出合�
   return payload.choices?.[0]?.message?.content || "";
 }
 
+import { licenseService } from "./licenseService.js";
+import { userRepository } from "../repositories/userRepository.js";
+
 export const aiClient = {
   configured(userId) {
     const settings = professionalRepository.getAiSettings(userId);
@@ -102,6 +105,7 @@ export const aiClient = {
     return Boolean(normalizeBaseUrl(settings) && (settings.provider === "ollama" || settings.api_key));
   },
   async test(userId) {
+    licenseService.assertUser(userRepository.findById(userId));
     const settings = professionalRepository.getAiSettings(userId);
     if (!settings || !this.configured(userId)) return { ok: false, status: "not_configured", degraded: true, error: "当前AI或本机Codex桥接尚未配置完成" };
     try {
@@ -115,6 +119,7 @@ export const aiClient = {
 
   // 通用对话：返回 { ok, text, degraded, reason }。产品知识库语境由调用方拼进 prompt。
   async chat(userId, systemPrompt, userPrompt, options = {}) {
+    licenseService.assertUser(userRepository.findById(userId));
     const settings = professionalRepository.getAiSettings(userId);
     if (!settings || !this.configured(userId)) {
       return { ok: false, text: "", degraded: true, reason: "AI接口或本机Codex桥接未启用；本地模板不代表模型生成。" };
@@ -128,6 +133,7 @@ export const aiClient = {
   },
 
   async research(userId, type, input) {
+    licenseService.assertUser(userRepository.findById(userId));
     const settings=professionalRepository.getAiSettings(userId);
     if(!settings || !this.configured(userId))return unavailable(type,input,"未配置可执行的AI接口或本机Codex桥接");
     try {

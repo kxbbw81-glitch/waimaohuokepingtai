@@ -22,6 +22,7 @@ export function Sidebar({ activeView, onNavigate, counts, user, onUpgrade }) {
       </button>
 
       <nav className="primaryNav">
+        {user?.accountType === "customer_admin" && <button type="button" className={`navItem ${activeView === "license" ? "isActive" : ""}`} onClick={() => onNavigate("license")}><Lock size={16} /><span>账号与授权</span></button>}
         {navGroups.map((group) => (
           <div key={group.group}>
             <p className="navGroupLabel">{group.group}</p>

@@ -1,21 +1,36 @@
 import { db } from "../db.js";
+import { licenseService } from "../services/licenseService.js";
+
+function entitled(row) {
+  return row ? licenseService.applyEntitlements(row) : undefined;
+}
 
 export const userRepository = {
   findById(id) {
-    return db.prepare("SELECT * FROM users WHERE id = ?").get(id);
+    return entitled(db.prepare("SELECT * FROM users WHERE id = ?").get(id));
   },
   findByEmail(email) {
-    return db.prepare("SELECT * FROM users WHERE email = ?").get(email);
+    return entitled(db.prepare("SELECT * FROM users WHERE lower(email) = lower(?)").get(email));
   },
   listAll() {
-    return db.prepare("SELECT * FROM users ORDER BY created_at DESC").all();
+    return db.prepare("SELECT * FROM users ORDER BY created_at DESC").all().map(entitled);
   },
   create(user) {
     db.prepare(`
-      INSERT INTO users (id, email, password_hash, role, plan, experience_code, allowance_total, allowance_used, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(user.id, user.email, user.passwordHash, user.role, user.plan || "explorer", user.experienceCode, user.allowanceTotal, user.allowanceUsed, user.createdAt);
+      INSERT INTO users (id, email, password_hash, role, plan, access_mode, account_type, license_subject, experience_code, allowance_total, allowance_used, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(user.id, user.email, user.passwordHash, user.role, user.plan || "explorer", user.accessMode || "trial",
+      user.accountType || (user.role === "admin" ? "platform_admin" : "guest"), user.licenseSubject || null,
+      user.experienceCode, user.allowanceTotal, user.allowanceUsed, user.createdAt);
     return this.findById(user.id);
+  },
+  findCustomerAdmin() {
+    return entitled(db.prepare("SELECT * FROM users WHERE account_type='customer_admin' ORDER BY created_at LIMIT 1").get());
+  },
+  updateCustomerCredentials(userId, email, passwordHash) {
+    db.prepare("UPDATE users SET email=?, password_hash=?, password_changed_at=? WHERE id=? AND account_type='customer_admin'")
+      .run(email, passwordHash, new Date().toISOString(), userId);
+    return this.findById(userId);
   },
   updatePlan(userId, plan) {
     db.prepare("UPDATE users SET plan = ?, plan_updated_at = ? WHERE id = ?").run(plan, new Date().toISOString(), userId);

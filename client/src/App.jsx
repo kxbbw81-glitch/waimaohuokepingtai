@@ -9,6 +9,7 @@ import { Leads } from "./pages/Leads.jsx";
 import { Tasks } from "./pages/Tasks.jsx";
 import { Outreach } from "./pages/Outreach.jsx";
 import { AdminDashboard } from "./pages/AdminDashboard.jsx";
+import { License } from "./pages/License.jsx";
 import { Followups } from "./pages/Followups.jsx";
 import { Inbox } from "./pages/Inbox.jsx";
 import { Customs } from "./pages/Customs.jsx";
@@ -36,6 +37,7 @@ export function App() {
   const [user, setUser] = useState(null);
   const [upgrade, setUpgrade] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [deploymentMode, setDeploymentMode] = useState("cloud");
   const [guestId, setGuestId] = useState("");
   const [guestQuota, setGuestQuota] = useState(null);
   const [quotaModal, setQuotaModal] = useState(false);
@@ -48,10 +50,11 @@ export function App() {
 
   // 余额归零或恢复零余额会话时立即提示；依赖值不变的轮询不会重复打扰。
   useEffect(() => {
+    if (user?.accountType === "customer_admin") { setQuotaModal(false); return; }
     if (user?.role === "guest" && guestId && guestQuota === 0) {
       setQuotaModal(true);
     }
-  }, [user?.role, guestId, guestQuota]);
+  }, [user?.role, user?.accountType, guestId, guestQuota]);
 
   async function loadSession() {
     const data = await request("/session");
@@ -126,6 +129,15 @@ export function App() {
     navigate("admin");
   }
 
+  async function loginCustomer(values) {
+    const data = await request("/auth/customer/login", { method: "POST", body: values });
+    selectedTaskId.current = null;
+    setToken(data.token);
+    await loadSession();
+    navigate(data.user.licenseStatus === "valid" ? "dashboard" : "license");
+    if (data.user.licenseStatus === "valid") await loadWorkbench();
+  }
+
   async function createTask(values) {
     try {
       const data = await request("/tasks", { method: "POST", body: values });
@@ -177,11 +189,17 @@ export function App() {
     setTasks([]);
     setAcquisitionSkills([]);
     setWorkbench(null);
+    setGuestId("");
+    setGuestQuota(null);
+    setQuotaModal(false);
     setAuthOpen(true);
   }
 
   useEffect(() => {
     (async () => {
+      let mode;
+      try { mode = (await request("/auth/bootstrap")).deploymentMode; setDeploymentMode(mode); }
+      catch { setAuthOpen(true); return; }
       // 有 token → 直接恢复（管理员或已初始化的访客）
       const token = localStorage.getItem("trial_token");
       if (token) {
@@ -191,6 +209,7 @@ export function App() {
           return;
         } catch { setToken(""); }
       }
+      if (mode === "customer") { setAuthOpen(true); return; }
       // 无 token → 尝试免密访客自动初始化（设备指纹绑定）
       try {
         await initGuestTrial();
@@ -198,6 +217,12 @@ export function App() {
         setAuthOpen(true);
       }
     })();
+  }, []);
+
+  useEffect(() => {
+    const showLicense = () => navigate("license");
+    window.addEventListener("license-required", showLicense);
+    return () => window.removeEventListener("license-required", showLicense);
   }, []);
 
   // 路由守卫：直接输入 / 修改 URL hash 也能切换视图（后端仍是硬门禁）。
@@ -236,11 +261,12 @@ export function App() {
           {activeView === "trial" && <PublicTrial currentPlanKey={plan?.key} isAdmin={isAdmin} />}
           {activeView === "profile" && <CompanyProfile plan={plan} onError={handleActionError} />}
           {activeView === "admin" && isAdmin && <AdminDashboard onSelectTask={selectTask} onUserChanged={loadSession} />}
+          {activeView === "license" && user?.accountType === "customer_admin" && <License onChanged={loadSession} onLogout={logout} />}
         </div>
       </main>
       <LockDialog upgrade={upgrade} onClose={() => setUpgrade(null)} />
       {quotaModal && <QuotaExhaustedModal guestId={guestId} remainingQuota={guestQuota} onClose={() => setQuotaModal(false)} />}
-      {authOpen && <AuthDialog canClose={Boolean(user)} onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} />}
+      {authOpen && <AuthDialog deploymentMode={deploymentMode} canClose={Boolean(user)} onClose={() => setAuthOpen(false)} onGuest={loginGuest} onAdmin={loginAdmin} onCustomer={loginCustomer} />}
     </div>
   );
 }

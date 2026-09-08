@@ -10,6 +10,7 @@ import { planQuotas, getPlan } from "./planService.js";
 import { guestTrialService } from "./guestTrialService.js";
 import { researchAgentClient } from "./researchAgentClient.js";
 import { db } from "../db.js";
+import { licenseService } from "./licenseService.js";
 
 const active = new Map();
 function plusLocalDays(days) { const d=new Date();d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
@@ -27,6 +28,7 @@ export const taskService = {
   },
   createTask(auth,input) {
     const user=userRepository.findById(auth.id), quotas=planQuotas(user);
+    licenseService.assertUser(user);
     const targetCount=Math.min(Math.max(1,Number(input.targetCount)||20),quotas.maxBatchSize);
     const skill=acquisitionSkillService.resolve(input.acquisitionSkillId);
     if(user.role!=="admin" && skill && getPlan(skill.minPlan).rank>getPlan(user.plan).rank) throw upgrade("当前套餐不能使用所选获客Skill",skill.minPlan);
@@ -76,6 +78,7 @@ export const taskService = {
       const sites=new Set();let completed=0,candidates=0;
       const total=Math.ceil(task.target_count/20);
       for(let group=0;group<total;group++){
+        licenseService.assertUser(userRepository.findById(task.user_id));
         if(abort.signal.aborted)break;
         db.prepare("UPDATE tasks SET current_group=?,group_verified_count=0 WHERE id=?").run(group+1,task.id);
         task=update(task,"researching",`第 ${group+1}/${total} 组 · Agent检索与证据核对`);

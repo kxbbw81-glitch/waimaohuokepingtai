@@ -73,7 +73,10 @@ export function initDatabase() {
     "ALTER TABLE products ADD COLUMN certifications TEXT",
     "ALTER TABLE products ADD COLUMN image_url TEXT",
     "ALTER TABLE products ADD COLUMN remarks TEXT",
-    "ALTER TABLE users ADD COLUMN guest_id TEXT"
+    "ALTER TABLE users ADD COLUMN guest_id TEXT",
+    "ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'guest'",
+    "ALTER TABLE users ADD COLUMN license_subject TEXT",
+    "ALTER TABLE users ADD COLUMN password_changed_at TEXT"
   ];
   for (const sql of migrations) {
     try {
@@ -91,7 +94,32 @@ export function initDatabase() {
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), draft_id TEXT NOT NULL REFERENCES email_drafts(id),
     mailbox_id TEXT NOT NULL REFERENCES mailboxes(id), snapshot TEXT NOT NULL, evidence_url TEXT NOT NULL,
     created_at TEXT NOT NULL, expires_at TEXT NOT NULL, consumed INTEGER NOT NULL DEFAULT 0
-  );`);
+  );
+  CREATE TABLE IF NOT EXISTS license_customers (
+    id TEXT PRIMARY KEY, customer_code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active',
+    created_by TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS license_issuances (
+    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES license_customers(id), license_id TEXT UNIQUE NOT NULL,
+    plan_key TEXT NOT NULL, machine_code TEXT NOT NULL, issued_at TEXT NOT NULL, not_before TEXT NOT NULL,
+    expires_at TEXT, license_json TEXT NOT NULL, activation_code TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS license_activation_events (
+    id TEXT PRIMARY KEY, license_id TEXT NOT NULL, customer_code TEXT NOT NULL, machine_code TEXT NOT NULL,
+    result TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, actor_role TEXT NOT NULL, action TEXT NOT NULL,
+    target_type TEXT NOT NULL DEFAULT '', target_id TEXT NOT NULL DEFAULT '', method TEXT NOT NULL,
+    path TEXT NOT NULL, status_code INTEGER NOT NULL, ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '', detail_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_license_customers_created ON license_customers(created_at);
+  CREATE INDEX IF NOT EXISTS idx_license_issuances_customer ON license_issuances(customer_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at);`);
+  db.prepare("UPDATE users SET account_type='platform_admin' WHERE role='admin' AND account_type='guest'").run();
   backfillCustomerCodes();
   ensureDefaultSkillFolders();
   syncAcquisitionSkillsFromFolder();

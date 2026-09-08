@@ -8,23 +8,39 @@ import { planController } from "./controllers/planController.js";
 import { professionalController } from "./controllers/professionalController.js";
 import { taskController } from "./controllers/taskController.js";
 import { workbenchController } from "./controllers/workbenchController.js";
-import { requireAdmin, requireAuth, requireCapability } from "./middleware/auth.js";
+import { requireAdmin, requireAuth, requireCapability, requireCustomerAdmin, requireLicense } from "./middleware/auth.js";
+import { licenseController } from "./controllers/licenseController.js";
+import { auditOperations, cloudOnly, loginLimit } from "./middleware/commercialSecurity.js";
 import { ok } from "./utils/respond.js";
 
 export const router = Router();
+router.use(auditOperations);
+router.get("/auth/bootstrap", licenseController.bootstrap);
+router.post("/auth/customer/login", loginLimit, licenseController.login);
 
 // 公开路由：健康检查、三档套餐配置、登录。
 router.get("/health", (req, res) => ok(res, { status: "ok" }));
 // 免密访客体验；额度只能随已认证的任务创建在服务端占用。
-router.post("/guest/init", guestTrialController.init);
+router.post("/guest/init", cloudOnly, guestTrialController.init);
 router.get("/plans", planController.list);
 // 旧入口沿用同一设备/IP策略，不能创建无指纹的新体验账号。
-router.post("/auth/guest", guestTrialController.init);
-router.post("/auth/admin/login", authController.adminLogin);
+router.post("/auth/guest", cloudOnly, guestTrialController.init);
+router.post("/auth/admin/login", cloudOnly, loginLimit, authController.adminLogin);
 
 router.use(requireAuth);
 
 router.get("/session", taskController.session);
+// 授权失效后保留登录、续期与改密入口，其余业务失败关闭。
+router.get("/license/status", requireCustomerAdmin, licenseController.status);
+router.post("/license/install", requireCustomerAdmin, licenseController.install);
+router.get("/license/logs", requireCustomerAdmin, licenseController.logs);
+router.post("/auth/customer/password", requireCustomerAdmin, licenseController.password);
+router.use(requireLicense);
+router.get("/admin/licenses/customers", requireAdmin, licenseController.customers);
+router.post("/admin/licenses/customers", requireAdmin, licenseController.createCustomer);
+router.post("/admin/licenses/customers/:id/issue", requireAdmin, licenseController.issue);
+router.get("/admin/licenses/issuances", requireAdmin, licenseController.issuances);
+router.get("/admin/audit-logs", requireAdmin, licenseController.logs);
 router.get("/plans/me", planController.me);
 router.get("/workbench", workbenchController.summary);
 

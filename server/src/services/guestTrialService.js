@@ -94,7 +94,7 @@ export const guestTrialService = {
   // 按已创建任务的目标客户数计量，兼容旧版误按任务次数扣减的历史记录。
   // 创建成功即占用名额；取消不返还，查看和导出已有结果不再扣量。
   getQuota(user) {
-    if (user.role !== "guest") return null;
+    if (user.role !== "guest" || user.account_type === "customer_admin") return null;
     const trial = user.guest_id
       ? db.prepare("SELECT * FROM guest_trials WHERE guest_id = ? AND user_id = ?").get(user.guest_id, user.id)
       : null;

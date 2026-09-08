@@ -23,6 +23,9 @@ export async function request(path, options = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.code !== 0) {
     const error = new Error(payload.message || "请求失败");
+    error.code = payload.code;
+    error.data = payload.data || {};
+    if (String(payload.code).startsWith("LICENSE_")) window.dispatchEvent(new CustomEvent("license-required", { detail: payload }));
     if (payload.code === "UPGRADE_REQUIRED") {
       error.code = "UPGRADE_REQUIRED";
       error.upgrade = payload.data || {};

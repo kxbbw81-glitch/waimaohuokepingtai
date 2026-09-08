@@ -11,12 +11,19 @@ import { authService } from "./services/authService.js";
 import { startResearchWorker } from "./services/taskService.js";
 import { mailSafetyService } from "./services/mailSafetyService.js";
 import { startImapWorker } from "./services/imapService.js";
+import { lockRuntime } from "./services/runtimeLock.js";
+import { licenseService } from "./services/licenseService.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDistDir = process.env.CLIENT_DIST_DIR;
 
+if (licenseService.deploymentMode() === "customer" && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+  throw new Error("客户安装必须配置独立的 JWT_SECRET（至少 32 字符），请运行交付安装工具");
+}
+
+if (licenseService.deploymentMode() === "customer") lockRuntime(path.dirname(process.env.DATABASE_PATH || path.resolve(__dirname, "../db/app.sqlite")));
 initDatabase();
 await authService.ensureAdmin();
 // 正式启动不向客户工作区写入示例数据。
@@ -46,7 +53,7 @@ if (clientDistDir) {
 
 app.use(errorHandler);
 
-app.listen(port, process.env.HOST || "0.0.0.0", () => {
+app.listen(port, process.env.HOST || (licenseService.deploymentMode() === "customer" ? "127.0.0.1" : "0.0.0.0"), () => {
   console.log(`API server listening on http://localhost:${port}`);
   console.log(`Swagger UI available at http://localhost:${port}/api-docs`);
 });

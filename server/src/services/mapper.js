@@ -6,6 +6,8 @@ export function mapUser(row) {
     id: row.id,
     email: row.email,
     role: row.role,
+    accountType: row.account_type || (row.role === "admin" ? "platform_admin" : "guest"),
+    licenseStatus: row.license_status || null,
     accessMode: row.access_mode || "trial",
     plan: planView(row),
     experienceCode: row.experience_code,
