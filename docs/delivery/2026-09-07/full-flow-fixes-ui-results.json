@@ -1,0 +1,435 @@
+{
+  "at": "2026-09-07T06:27:06.007Z",
+  "uiBase": "http://127.0.0.1:14574",
+  "api": "isolated memory database",
+  "passed": 106,
+  "failed": 0,
+  "results": [
+    {
+      "name": "explorer 导航 工作台",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 客户开发",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 客户线索",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 深度背调（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 海关数据（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 开发信",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 跟进日程",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 客户台账",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 AI 收件箱（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 外贸报价（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 邮件发送（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 沟通助手",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 产品库",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 产品知识库（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 导出中心",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 企业与 AI 设置",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导航 套餐与公开体验",
+      "status": "PASS"
+    },
+    {
+      "name": "导航锁定弹窗正确显示功能名称和目标套餐",
+      "status": "PASS"
+    },
+    {
+      "name": "探客版直接访问报价地址也不能生成报价",
+      "status": "PASS"
+    },
+    {
+      "name": "explorer 导出客户CSV实际触发下载且包含当前20条",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 工作台",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 客户开发",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 客户线索",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 深度背调（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 海关数据",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 开发信",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 跟进日程",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 客户台账",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 AI 收件箱（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 外贸报价",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 邮件发送（权限弹窗）",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 沟通助手",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 产品库",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 产品知识库",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 导出中心",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 企业与 AI 设置",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导航 套餐与公开体验",
+      "status": "PASS"
+    },
+    {
+      "name": "growth 导出客户CSV实际触发下载且包含当前20条",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 工作台",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 客户开发",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 客户线索",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 深度背调",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 海关数据",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 开发信",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 跟进日程",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 客户台账",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 AI 收件箱",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 外贸报价",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 邮件发送",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 沟通助手",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 产品库",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 产品知识库",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 导出中心",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 企业与 AI 设置",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导航 套餐与公开体验",
+      "status": "PASS"
+    },
+    {
+      "name": "conversion 导出客户CSV实际触发下载且包含当前20条",
+      "status": "PASS"
+    },
+    {
+      "name": "客户开发页进行中数量与服务器一致",
+      "status": "PASS"
+    },
+    {
+      "name": "查看历史任务结果不被后台轮询切换为最新任务",
+      "status": "PASS"
+    },
+    {
+      "name": "客户线索加入台账按钮应反映已自动入库状态",
+      "status": "PASS"
+    },
+    {
+      "name": "海关筛选无匹配结果后仍能清空筛选条件",
+      "status": "PASS"
+    },
+    {
+      "name": "海关导入历史刷新后可以重新打开结果",
+      "status": "PASS"
+    },
+    {
+      "name": "邮件发送必须有正文预览与二次确认，模拟发送不能显示已真实发送",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px dashboard 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px tasks 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px leads 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px ledger 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px products 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px customs 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px profile 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "1920px assistant 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px dashboard 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px tasks 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px leads 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px ledger 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px products 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px customs 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px profile 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "768px assistant 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px dashboard 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px tasks 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px leads 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px ledger 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px products 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px customs 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px profile 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "375px assistant 布局不溢出且有内容",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 工作台",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 客户开发",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 客户线索",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 深度背调",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 海关数据",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 开发信",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 跟进日程",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 客户台账",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 AI 收件箱",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 外贸报价",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 邮件发送",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 沟通助手",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 产品库",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 产品知识库",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 导出中心",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 企业与 AI 设置",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导航 套餐与公开体验",
+      "status": "PASS"
+    },
+    {
+      "name": "admin 导出客户CSV实际触发下载且包含当前20条",
+      "status": "PASS"
+    },
+    {
+      "name": "所有页面无未捕获JavaScript异常",
+      "status": "PASS"
+    },
+    {
+      "name": "所有页面无HTTP 5xx",
+      "status": "PASS"
+    }
+  ],
+  "errors": [],
+  "net": []
+}

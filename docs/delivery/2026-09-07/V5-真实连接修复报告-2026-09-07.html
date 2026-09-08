@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V5 真实连接修复报告</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#23313b;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}header{background:#fff;border-bottom:3px solid #16846e;padding:36px max(20px,calc((100% - 1100px)/2))}h1{font-size:28px;margin:4px 0}h2{font-size:20px;margin:30px 0 12px}p{margin:8px 0}.meta{color:#687883}main{max-width:1140px;margin:auto;padding:24px 20px 60px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{background:white;border:1px solid #dce4e8;border-radius:6px;padding:16px}.stat strong{font-size:27px;display:block;color:#147461}.notice{background:#fff5dd;border-left:4px solid #d09c31;padding:16px;margin:20px 0}.table{overflow:auto;background:#fff}table{border-collapse:collapse;width:100%;min-width:700px}td,th{text-align:left;padding:16px;border-bottom:1px solid #dce4e8;vertical-align:top}th{background:#eaf0f3}.pass{color:#147461;font-weight:650}.pending{color:#8c641b}a{color:#196e98}li{margin:6px 0}code{overflow-wrap:anywhere}.images{display:flex;gap:16px;align-items:flex-start}.images img{max-width:100%;border:1px solid #dce4e8}.mobile{width:250px}.desktop{width:calc(100% - 266px)}@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:23px}.images{display:block}.desktop,.mobile{width:100%;margin-top:12px}.mobile{max-width:375px}}</style></head>
+<body><header><div class="meta">本地修复记录 · 2026-09-07</div><h1>V5 真实连接修复报告</h1><p>获客 Agent · 自动收信 · 本机 Codex 桥接</p></header><main><aside style="padding:12px 16px;border-bottom:1px solid #ccd6dd;background:#eef6f4;color:#23483f">历史交付记录：以下为报告生成时的状态。代码已随 8c098db 提交交付；GitHub 同步及各阶段说明见 <a href="README.md">交付索引</a>。真实第三方账号联测状态以最新验收记录为准。</aside>
+<div class="stats"><div class="stat"><strong>54 / 54</strong>后端测试</div><div class="stat"><strong>106 / 106</strong>全站页面回归</div><div class="stat"><strong>8 / 8</strong>新连接页面验证</div><div class="stat"><strong>3 项</strong>真实能力代码接入</div></div>
+<div class="notice"><b>当前结论：本地实现与隔离测试通过，真实账号联测尚未完成。</b><br>本次未部署、未提交、未访问真实邮箱、未消耗付费搜索或模型额度。服务器既有网站未改动。</div>
+<h2>修复前后</h2><div class="table"><table><thead><tr><th>模块</th><th>修复前</th><th>修复后</th><th>状态</th></tr></thead><tbody>
+<tr><td>获客 Agent</td><td>依赖外置服务，尚无可用服务</td><td>内置搜索＋公开网页取证＋AI筛选。手动条件优先，不足20家不补虚构线索。</td><td class="pending">代码完成<br>待真实搜索与模型联测</td></tr>
+<tr><td>自动收信</td><td>仅手工导入</td><td>独立IMAP配置、只读INBOX、增量游标、重复识别、失败退避、页面手动同步。体验与模拟邮箱不真实连接。</td><td class="pending">代码完成<br>待授权邮箱联测</td></tr>
+<tr><td>Codex 桥接</td><td>无执行入口</td><td>仅本机指定授权账号，默认关闭；只读沙箱、收窄工具与环境、文本输入、超时退出。</td><td class="pending">参数与替身测试通过<br>待交付机器实测</td></tr>
+<tr><td>设置页</td><td>直接打开时邮箱列表可能为空</td><td>套餐权限返回后重新加载邮箱；密钥保存后清空输入。</td><td class="pass">已修复并验证</td></tr>
+</tbody></table></div>
+<h2>验收记录</h2><ul><li>后端54项：权限、额度、收发信边界、去重、失败退避、账号隔离、密钥不回显与Codex子进程参数。</li><li>全站页面106项；新连接8项；管理员与财务7组；额度弹窗及6种尺寸回归通过。</li><li>前端构建、内存数据库初始化通过。套餐单源配置未修改。</li><li>额度测试首次遇到浏览器禁止的随机端口，换随机端口后通过，未关闭浏览器安全限制。</li></ul>
+<h2>交付前还需要什么</h2><ol><li>客户自己的搜索Key和AI服务，在设置页填写，不要发到聊天中。</li><li>一个允许IMAP的已授权邮箱，先测试连接，再明确启用收信。</li><li>客户本机Codex安装与登录，指定唯一授权用户，并允许一次实际额度测试。</li></ol>
+<p class="meta">首次收信扫描最近100个UID，单封超过2MB跳过，不保存附件，不自动回复。配置保存在部署电脑或服务器，备份应按敏感资料保护。公网服务器不应复用个人Codex登录。</p>
+<h2>页面实测截图</h2><div class="images"><img class="desktop" src="real-connections-1920.png" alt="桌面配置页，隔离测试数据"><img class="mobile" src="real-connections-375.png" alt="375像素配置页，隔离测试数据"></div>
+<h2>详细文件</h2><p><a href="../../V5-真实连接修复-2026-09-07.md">改动清单、接口、安装配置步骤与遗留风险</a> · <a href="real-connections-ui-results.json">新增页面验收结果</a></p>
+<p class="meta">网络传输与模型执行使用隔离替身测试；没有将其记为真实账号端到端成功。所有邮件发送仍须人工确认。</p>
+</main></body></html>
