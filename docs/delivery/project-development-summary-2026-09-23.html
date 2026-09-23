@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>外贸工作台 · 开发全过程总结</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f5f7f8;color:#27383e;font:15px/1.8 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1080px;margin:auto;padding:36px 24px}header{border-bottom:3px solid #268470;padding-bottom:22px}h1{font-size:30px;line-height:1.4;margin:10px 0}h2{font-size:20px}small,.muted{color:#637780}section{padding:20px 0;border-bottom:1px solid #dbe4e8}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.metric{background:white;padding:18px;border:1px solid #dbe4e8;border-radius:6px}.metric b{font-size:27px;display:block;color:#217461}.metric span{font-size:12px}.timeline{border-left:2px solid #9bc8bc;padding-left:22px}.timeline article{margin:20px 0}.timeline h3{font-size:16px;margin:0}.timeline p{margin:5px 0}.table{overflow:auto}table{border-collapse:collapse;width:100%;background:white}th,td{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid #e0e6e9}th{background:#edf2f5;white-space:nowrap}.notice{border-left:3px solid #cca546;background:#fff9e9;padding:14px 18px}a{color:#236f9e}footer{padding-top:24px;font-size:12px;color:#637780}@media(max-width:620px){main{padding:24px 16px}h1{font-size:24px}.metrics{grid-template-columns:1fr}td{min-width:140px}}</style></head>
+<body><main><header><small>项目复盘 / 2026-09-23 / 依据提交历史与交付记录</small><h1>从参考页到可交付的外贸工作台</h1><p>一条从客户搜索、证据核验、开发信到持续跟进的业务链，逐步补齐权限、运营与本地交付。</p><a href="../项目开发全过程总结.md">阅读完整开发总结（Markdown）</a></header>
+<div class="metrics"><div class="metric"><b>8个阶段</b><span>从需求收敛到开发信生产台</span></div><div class="metric"><b>77 / 77</b><span>今日本地后端检查通过，含未提交代码</span></div><div class="metric"><b>构建通过</b><span>2026-09-23重跑生产构建</span></div></div>
+<section><h2>目前“基本可用”的含义</h2><p>核心业务和交付工具具备实现，隔离验证通过；可以配置客户自己的服务后开展实机验收。它不代表所有真实服务已经连接，也不代表最新本地功能已经上线。</p><div class="notice">此次只上传总结。业务基线为252bbd2；开发信生产台仍在本地，未夹带提交。没有操作阿里云网站，没有上传客户数据或密钥。</div></section>
+<section><h2>开发主线</h2><div class="timeline">
+<article><h3>01 / 全栈起步</h3><small>Git可追溯起点：09-04</small><p>由参考页需求明确为客户开发业务。React、Express、SQLite建立页面、接口和数据库基础。</p></article>
+<article><h3>02 / 独立视觉与工作流</h3><p>不再附属于NexFab。访客与管理员入口分开，优化工作台密度、多任务进度、导出和响应式布局。</p></article>
+<article><h3>03 / V5套餐与权限</h3><small>09-05起</small><p>定稿299探客、599增长、999转化。共用导航和代码，前端提示与后端硬校验形成双层门禁。</p></article>
+<article><h3>04 / 体验与运营</h3><small>09-06</small><p>按客户数量计额，归零提示，管理员加量；把套餐、正式授权、免费体验和财务收入分开。</p></article>
+<article><h3>05 / 可信执行与安全修复</h3><small>09-07</small><p>去除伪进度与样例补数，补齐所有权、上传和发信保护；接入真实搜索取证、IMAP和受限Codex桥接。</p></article>
+<article><h3>06 / 主支线归档</h3><small>09-07至09-08</small><p>已完成代码与交付报告进入GitHub，区分代码推送、测试通过和服务器部署。</p></article>
+<article><h3>07 / 客户本地交付</h3><small>09-08 / 252bbd2</small><p>客户独立登录，机器绑定签名授权，平台与客户管理员隔离，提供安装、加密备份、恢复和升级工具。</p></article>
+<article><h3>08 / 开发信生产台</h3><small>09-09本地完成 / 待业务发布</small><p>批次准备、证据摘录、三栏审核、版本保护及未回复跟进。客户回复后仍交给独立付费沟通助手。</p></article>
+</div></section>
+<section><h2>解决了哪些关键问题</h2><div class="table"><table><thead><tr><th>问题</th><th>开发过程中形成的规则</th></tr></thead><tbody><tr><td>名单多但不可信</td><td>证据优先；缺多少就显示多少，不用样例补数。</td></tr><tr><td>按钮锁定能被绕过</td><td>后端能力校验、资源归属和本地签名授权分别把关。</td></tr><tr><td>邮件重复或误发送</td><td>人工核准绑定版本，事务内防重，超时锁定待核对。</td></tr><tr><td>体验、购买与收入混淆</td><td>套餐、额度、正式授权、财务和独立付费服务分开建模。</td></tr><tr><td>部署和数据边界不清</td><td>云端体验与本机交付分开；客户包不带平台私钥或现有数据库。</td></tr></tbody></table></div></section>
+<section><h2>验证证据如何阅读</h2><p>历史有44项、54项后端回归，以及106项全流程页面检查、新增连接8项和生产台11项检查。它们有继承关系，不能相加当作独立测试总数。</p><p>今日重跑的是含本地生产台的77项后端测试与构建。历史浏览器结果未全部重跑，第三方搜索、真实模型和邮箱投递需要另行验收。归档部署报告对应8c098db，不代表今天已重新核对线上状态。</p></section>
+<section><h2>下一阶段重点</h2><ol><li>单独评审与发布待提交的生产台功能，保证远端源码和交付包一致。</li><li>真实账号小批量获客，记录质量、耗时与真实费用，不承诺固定低成本。</li><li>自有测试邮箱验证收发、回复、退订及重复请求，再进入正式客户开发。</li><li>干净电脑验证安装、授权、过期、备份恢复与换机。</li><li>完善安全配置、客户说明、验收清单和回退记录。</li></ol></section>
+<footer>总结不是聊天导出，也不是生产验收证明。完整依据和提交索引见配套Markdown。</footer></main></body></html>
