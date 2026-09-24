@@ -870,7 +870,10 @@ export const professionalService = {
   },
 
   listDrafts(auth) {
-    return professionalRepository.listDrafts(auth.id).map(mapDraft);
+    return professionalRepository.listDrafts(auth.id).map(row => {
+      const review = db.prepare("SELECT status,approved_revision FROM outreach_items WHERE draft_id=?").get(row.id);
+      return { ...mapDraft(row), productionReview: review ? (review.status === "approved" && review.approved_revision === row.revision ? "approved" : "pending") : null };
+    });
   },
   createDraft(auth, input) {
     const customer = mapCustomer(assertFound(professionalRepository.findCustomer(input.customerId, auth.id), "客户不存在"));
@@ -879,16 +882,21 @@ export const professionalService = {
   },
   updateDraft(auth, draftId, input) {
     const existing = assertFound(professionalRepository.findDraft(draftId, auth.id));
+    if (input.revision !== undefined && input.revision !== existing.revision) throw Object.assign(new Error("草稿已变化，请刷新后重试"), { status: 409 });
+    const production = db.prepare("SELECT id FROM outreach_items WHERE draft_id=?").get(draftId);
+    if (production && input.customerId && input.customerId !== existing.customer_id) throw Object.assign(new Error("批次草稿不能更换客户，请新建批次"), { status: 409 });
     if (["sending", "sent_locked", "send_uncertain"].includes(existing.status)) throw Object.assign(new Error("草稿已发送或结果待核对，不能修改；请新建跟进草稿"), { status: 409 });
     const customer = mapCustomer(assertFound(professionalRepository.findCustomer(input.customerId || existing.customer_id, auth.id), "客户不存在"));
     const merged = fillDraft({ ...existing, customerId: existing.customer_id, qualityCheck: parseJson(existing.quality_check_json, []), ...input }, customer);
     db.prepare("UPDATE email_drafts SET revision=revision+1 WHERE id=? AND user_id=?").run(draftId, auth.id);
+    if (production) db.prepare("UPDATE outreach_items SET approved_revision=NULL,status='review' WHERE draft_id=?").run(draftId);
     return mapDraft(professionalRepository.updateDraft(draftId, auth.id, { ...merged, status: "draft", updatedAt: now() }));
   },
   deleteDraft(auth, draftId) {
     const existing = assertFound(professionalRepository.findDraft(draftId, auth.id));
     if (["sending", "sent_locked", "send_uncertain"].includes(existing.status)) throw Object.assign(new Error("发送记录必须保留"), { status: 409 });
     db.prepare("DELETE FROM send_approvals WHERE draft_id=? AND user_id=?").run(draftId, auth.id);
+    db.prepare("UPDATE outreach_items SET status='failed',approved_revision=NULL,reason='草稿已删除，可重新准备' WHERE draft_id=?").run(draftId);
     professionalRepository.deleteDraft(draftId, auth.id);
     return { deleted: true };
   },

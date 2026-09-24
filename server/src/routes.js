@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { outreachController } from "./controllers/outreachController.js";
 import { connectionController } from "./controllers/connectionController.js";
 import { adminController } from "./controllers/adminController.js";
 import { acquisitionSkillController } from "./controllers/acquisitionSkillController.js";
@@ -131,6 +132,14 @@ router.delete("/mailboxes/:id", requireCapability("multi_mailbox"), professional
 router.post("/mailboxes/:id/test", requireCapability("multi_mailbox"), professionalController.testMailbox);
 
 // 开发信草稿全套餐可用（AI 开发信）；发送与发送记录为转化版模块。
+router.get("/outreach/catalog", requireCapability("ai_outreach"), outreachController.catalog);
+router.get("/outreach/batches", requireCapability("ai_outreach"), outreachController.list);
+router.post("/outreach/batches", requireCapability("ai_outreach"), outreachController.create);
+router.get("/outreach/batches/:id", requireCapability("ai_outreach"), outreachController.detail);
+router.post("/outreach/batches/:id/rewrite", requireCapability("ai_outreach"), outreachController.rewrite);
+router.put("/outreach/items/:id", requireCapability("ai_outreach"), outreachController.edit);
+router.post("/outreach/items/:id/review", requireCapability("ai_outreach"), outreachController.review);
+router.post("/outreach/items/:id/followups", requireCapability("ai_outreach"), outreachController.followup);
 router.get("/email-drafts", professionalController.listDrafts);
 router.post("/email-drafts", professionalController.createDraft);
 router.put("/email-drafts/:id", professionalController.updateDraft);

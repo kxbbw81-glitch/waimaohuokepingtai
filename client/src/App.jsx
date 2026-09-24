@@ -29,6 +29,7 @@ import { MODULE_PLAN_LABEL, navItems } from "./data/mock.js";
 
 export function App() {
   const [activeView, setActiveView] = useState(location.hash.replace("#", "") || "dashboard");
+  const [outreachTaskId, setOutreachTaskId] = useState("");
   const [session, setSession] = useState(null);
   const [task, setTask] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -44,7 +45,7 @@ export function App() {
   const selectedTaskId = useRef(null);
 
   const leads = task?.leads || [];
-  const counts = useMemo(() => ({ leads: leads.length, outreach: leads.filter((lead) => lead.outreachBody).length }), [leads]);
+  const counts = useMemo(() => ({ leads: leads.length, outreach: workbench?.drafts?.count || 0 }), [leads, workbench]);
   const isAdmin = user?.role === "admin";
   const plan = user?.plan || null;
 
@@ -245,9 +246,9 @@ export function App() {
         <div className="workspaceContent">
           {activeView === "dashboard" && <Dashboard session={session} plan={plan} guestQuota={guestQuota} task={task} tasks={tasks} workbench={workbench} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelectTask={selectTask} onNavigate={navigate} onError={handleActionError} />}
           {activeView === "leads" && <Leads leads={leads} plan={plan} onError={handleActionError} />}
-          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} guestQuota={guestQuota} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelect={selectTask} onError={handleActionError} />}
+          {activeView === "tasks" && <Tasks tasks={tasks} plan={plan} guestQuota={guestQuota} acquisitionSkills={acquisitionSkills} onCreateTask={createTask} onCancelTask={cancelTask} onSelect={selectTask} onPrepareOutreach={id => { setOutreachTaskId(id); navigate("outreach"); }} onError={handleActionError} />}
           {activeView === "research" && <Research leads={leads} plan={plan} onError={handleActionError} />}
-          {activeView === "outreach" && <Outreach leads={leads} plan={plan} onUpgrade={(feature) => openUpgradeForModule(feature)} onNavigate={navigate} />}
+          {activeView === "outreach" && <Outreach initialTaskId={outreachTaskId} plan={plan} onUpgrade={(feature) => openUpgradeForModule(feature)} onNavigate={view => { setOutreachTaskId(""); navigate(view); }} />}
           {activeView === "followups" && <Followups plan={plan} onNavigate={navigate} onError={handleActionError} />}
           {activeView === "ledger" && <Ledger plan={plan} onError={handleActionError} />}
           {activeView === "inbox" && <Inbox plan={plan} onError={handleActionError} />}

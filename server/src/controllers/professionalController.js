@@ -81,6 +81,7 @@ const aiSettingsSchema = z.object({
 });
 
 const draftSchema = z.object({
+  revision: z.number().int().positive().optional(),
   customerId: z.string(),
   type: z.enum(["first_touch", "follow_up", "reply"]).optional(),
   subject: z.string().min(2).max(220).optional(),

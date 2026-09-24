@@ -340,6 +340,29 @@ CREATE TABLE IF NOT EXISTS email_drafts (
   FOREIGN KEY (customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS outreach_batches (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  settings_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outreach_items (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL REFERENCES outreach_batches(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+  draft_id TEXT UNIQUE REFERENCES email_drafts(id) ON DELETE SET NULL,
+  parent_draft_id TEXT REFERENCES email_drafts(id) ON DELETE SET NULL,
+  parent_revision INTEGER,
+  day_offset INTEGER NOT NULL DEFAULT 0 CHECK(day_offset IN (0,3,7,14)),
+  status TEXT NOT NULL DEFAULT 'queued',
+  approved_revision INTEGER,
+  evidence_json TEXT NOT NULL DEFAULT '[]',
+  reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_outreach_batch_user ON outreach_batches(user_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_outreach_items_batch ON outreach_items(batch_id,status);
+
 CREATE TABLE IF NOT EXISTS access_grants (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),

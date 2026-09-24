@@ -7,7 +7,7 @@ function isActiveTask(status) {
 }
 
 // 客户开发页（页面内升级）：页顶用量条 + 完整创建表单 + 全部任务进度。
-export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills = [], onCreateTask, onCancelTask, onSelect, onError }) {
+export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills = [], onCreateTask, onCancelTask, onSelect, onPrepareOutreach, onError }) {
   const quotas = plan?.quotas || {};
   const maxBatch = quotas.maxBatchSize || 20;
   const activeCount = tasks.filter((task) => isActiveTask(task.status)).length;
@@ -59,6 +59,7 @@ export function Tasks({ tasks = [], plan, guestQuota = null, acquisitionSkills =
                     </div>
                     <span className={`statusPill status-${task.status}`}>{task.statusText}</span>
                     <button className="textButton" onClick={() => onSelect(task.id)} type="button">查看结果</button>
+                    {!isActiveTask(task.status) && task.verifiedCount > 0 && <button className="textButton" onClick={() => onPrepareOutreach(task.id)} type="button">准备本组开发信</button>}
                     {isActiveTask(task.status) && <button className="textButton" onClick={() => onCancelTask(task.id).catch(onError)} type="button">取消</button>}
                   </article>
                 );

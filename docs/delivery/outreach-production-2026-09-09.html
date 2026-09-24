@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开发信生产台 V1 · 改造交付报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#263638;font:14px/1.8 -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif}main{max-width:1080px;margin:auto;padding:32px 24px}header{border-bottom:3px solid #278875;padding-bottom:24px}header small{font-weight:700;color:#287969}h1{font-size:28px;line-height:1.4;margin:8px 0}h2{font-size:18px;margin:0 0 16px}p{margin:8px 0}.muted{color:#657579}.status{color:#246d56;font-weight:700}.pending{color:#95681e}a{color:#216e9e;text-underline-offset:3px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.stat{background:white;border:1px solid #dce5e6;border-radius:6px;padding:16px}.stat b{display:block;font-size:28px;color:#26795e}.stat span{font-size:12px;color:#657579}section{padding:24px 0;border-bottom:1px solid #dce5e6}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:12px 16px;border-bottom:1px solid #e5eaea;vertical-align:top}th{background:#eaf0f2;font-size:12px;white-space:nowrap}td:first-child{min-width:110px;font-weight:600}figure{margin:16px 0}img{display:block;max-width:100%;height:auto;border:1px solid #dce5e6;border-radius:5px}figcaption{font-size:12px;color:#657579;margin-top:8px}details{background:#fff;border:1px solid #dce5e6;padding:12px 16px;border-radius:5px;margin-top:12px}summary{cursor:pointer;font-weight:600}.notice{border-left:3px solid #d4ae64;background:#fff9ed;padding:12px 16px;margin-top:16px}.links{display:flex;gap:16px;flex-wrap:wrap}.links a{font-weight:600}code{overflow-wrap:anywhere;background:#eef2f3;padding:2px 4px;font-size:12px}footer{font-size:12px;color:#657579;padding-top:20px}@media(max-width:650px){main{padding:20px 14px}h1{font-size:23px}.stats{grid-template-columns:repeat(2,1fr)}td,th{padding:10px;font-size:12px}}
+</style>
+</head>
+<body><main>
+<header><small>增量改造 · 2026-09-09</small><h1>开发信生产台 V1</h1><p>从逐封展示静态文本，升级为批次准备、证据驱动生成与人工审核队列。</p><p class="status">前后端已实现，本地构建与隔离测试通过。</p><p class="muted">独立付费沟通助手保持不变。尚未发布阿里云或推送 GitHub。</p></header>
+<div class="stats"><div class="stat"><b>77 / 77</b><span>后端全量检查通过</span></div><div class="stat"><b>11 / 11</b><span>浏览器流程与布局检查</span></div><div class="stat"><b>3</b><span>桌面 / 平板 / 手机宽度</span></div><div class="stat"><b>0</b><span>真实邮件发送与线上站点变更</span></div></div>
+<section><h2>改造前后</h2><div class="table-wrap"><table><thead><tr><th>环节</th><th>原有方式</th><th>本次落地</th></tr></thead><tbody>
+<tr><td>准备客户</td><td>查看当前任务内已有文本</td><td>选择一组台账客户、产品、目标和语言；任务页可直接进入</td></tr>
+<tr><td>AI生成</td><td>页面和发信草稿数据分离</td><td>服务器后台逐项生成，写入原有邮件草稿库；刷新可查看真实状态</td></tr>
+<tr><td>证据复核</td><td>正文与客户证据分开查看</td><td>三栏同屏：客户队列、正文编辑、来源摘录与写作理由</td></tr>
+<tr><td>批量调整</td><td>逐封重复处理</td><td>统一补充要求，重写未审核项；保留已审核和已跳过的内容</td></tr>
+<tr><td>跟进</td><td>手工重复准备</td><td>第3、7、14天未回复跟进草稿；到期仍需人工确认发送</td></tr>
+<tr><td>发送安全</td><td>原有预览与再次确认</td><td>增加后端审核版本门禁，编辑后撤销审核，保留原有发送确认</td></tr>
+</tbody></table></div></section>
+<section><h2>页面实测</h2><figure><img src="outreach-production-assets/desktop.png" alt="1920宽度开发信生产台，三栏展示客户队列、正文与证据"><figcaption>1920px 浏览器截图。公司、邮箱与模型输出均为隔离测试样例，不是真实获客或投递结果。</figcaption></figure><details><summary>查看批次设置</summary><img src="outreach-production-assets/composer.png" alt="客户、产品与卖方资料确认对话框"></details><details><summary>查看平板与手机适配</summary><img src="outreach-production-assets/tablet.png" alt="768px工作区"><img src="outreach-production-assets/mobile.png" alt="375px纵向工作区" style="max-width:375px;margin-top:16px"></details></section>
+<section><h2>验证结果</h2><ul><li>批次创建、逐客户后台状态、缺邮箱与缺证据标记。</li><li>编辑保存、刷新恢复、跨窗口版本冲突时保留未保存文本。</li><li>已审核内容不被批量重写；旧接口修改正文后必须重新审核。</li><li>跨账号资源、错误参数与单批套餐上限由后端拒绝。</li><li>客户回复、退订、证据变化、首封变化或尚未到跟进日期时拦截。</li><li>AI失败不使用伪装模板；重启中断项等待人工重试。</li><li>CSV下载、三种宽度与对话框无横向溢出；浏览器无运行异常。</li></ul><p class="pending">真实模型输出质量、真实SMTP投递与具体客户数据，需配置客户自己的服务后单独验收。本次未消耗真实AI额度或连接真实邮箱。</p></section>
+<section><h2>保持不变与当前边界</h2><p>套餐价格与功能门禁、沟通助手独立收费、现有客户台账、邮箱配置、发送记录和原有阿里云网站均保持原有边界。</p><p>本版由用户选择批次产品与语言，不自动推荐最优产品；不重新爬取全部证据，不自动发送，不承接客户回复后的谈判。采用单后端进程运行持久化队列。</p><div class="notice">本地预览使用新的隔离数据库，首次进入是空工作区，没有复制原来的客户或密钥。已有4000端口服务未被停止；新后端使用4001端口。</div></section>
+<section><h2>访问与交付文件</h2><div class="links"><a href="http://127.0.0.1:5173/#outreach">打开本地生产台</a><a href="http://127.0.0.1:4001/api-docs/">打开接口文档</a><a href="../outreach-production.md">完整实现与升级说明</a></div><p class="muted">工程路径：<code>D:/Codex_Workspace/01_Projects_正式项目/技能配置专用/useailiu-trial-clone</code></p></section>
+<footer>交付状态：本地代码完成与验证通过。此报告不是线上发布记录，也不代表实际邮件送达。</footer>
+</main></body></html>

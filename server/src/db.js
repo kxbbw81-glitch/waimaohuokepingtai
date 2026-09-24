@@ -37,6 +37,7 @@ export function initDatabase() {
     "ALTER TABLE tasks ADD COLUMN current_group INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE tasks ADD COLUMN group_verified_count INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE email_drafts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE outreach_items ADD COLUMN parent_revision INTEGER",
     "ALTER TABLE customer_accounts ADD COLUMN email_opt_out INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE tasks ADD COLUMN customer_type TEXT NOT NULL DEFAULT '进口商 / 分销商'",
     "ALTER TABLE tasks ADD COLUMN target_count INTEGER NOT NULL DEFAULT 20",

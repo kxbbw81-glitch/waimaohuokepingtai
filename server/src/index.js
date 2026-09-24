@@ -13,6 +13,7 @@ import { mailSafetyService } from "./services/mailSafetyService.js";
 import { startImapWorker } from "./services/imapService.js";
 import { lockRuntime } from "./services/runtimeLock.js";
 import { licenseService } from "./services/licenseService.js";
+import { startOutreachWorker } from "./services/outreachService.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -30,6 +31,7 @@ await authService.ensureAdmin();
 mailSafetyService.recoverInterruptedSends();
 startResearchWorker();
 startImapWorker();
+startOutreachWorker();
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || true }));
 app.use(express.json({ limit: "12mb" }));

@@ -18,6 +18,19 @@ function context(auth, draftId, mailboxId) {
   if (!customer?.contact_email) fail("请先填写并核验公开商务邮箱", 400);
   if (mailbox.status === "connected" && isDemoCustomer(customer)) fail("历史演示客户不能真实发送，请重新核验并建立真实客户记录", 400);
   if (customer.email_opt_out) fail("客户已退订，禁止再次发送", 403);
+  // 生产台审核不能被旧草稿接口绕过，审核版本须与实际发送正文一致。
+  const production = db.prepare("SELECT * FROM outreach_items WHERE draft_id=?").get(draftId);
+  if (production) {
+    if (production.status !== "approved" || production.approved_revision !== draft.revision) fail("请先在开发信生产台审核当前版本");
+    const replied = ["已回复", "已报价", "已成交"].includes(customer.stage) || db.prepare("SELECT 1 FROM inbox_messages WHERE user_id=? AND (customer_id=? OR lower(from_email)=lower(?)) LIMIT 1").get(auth.id, customer.id, customer.contact_email);
+    if (replied) fail("客户已回复，停止开发信发送并交由沟通助手处理");
+    if (production.day_offset) {
+      const parent = repo.findDraft(production.parent_draft_id, auth.id);
+      if (!parent || parent.revision !== production.parent_revision) fail("首封内容已变化，请重新准备跟进");
+      const first = db.prepare("SELECT sent_at FROM sent_emails WHERE draft_id=? AND user_id=? AND status='sent_smtp' ORDER BY sent_at DESC LIMIT 1").get(production.parent_draft_id, auth.id);
+      if (!first || Date.now() < Date.parse(first.sent_at) + production.day_offset * 86400000) fail(`首封真实发送满${production.day_offset}天后才能发送此跟进`);
+    }
+  }
   if (!["connected", "mock_connected"].includes(mailbox.status)) fail("邮箱已停用，不能发送", 400);
   if (mailbox.status === "connected" && user.role !== "admin" && user.access_mode !== "licensed") fail("体验账号不允许真实发送邮件", 403);
   return { user, draft, mailbox, customer };
